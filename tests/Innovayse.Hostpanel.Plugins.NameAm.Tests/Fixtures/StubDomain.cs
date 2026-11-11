@@ -21,13 +21,20 @@ public sealed class StubDomain
     /// <summary>Gets or sets when the domain was registered.</summary>
     public DateTime? Registered { get; set; } = new DateTime(2024, 3, 15, 0, 0, 0, DateTimeKind.Utc);
 
-    /// <summary>Gets or sets when the registration ends; <see langword="null"/> leaves the member out of the list.</summary>
+    /// <summary>
+    /// Gets or sets when the registration ends; <see langword="null"/> leaves the member out of the list.
+    /// </summary>
     public DateTime? Expiration { get; set; } = new DateTime(2027, 3, 15, 0, 0, 0, DateTimeKind.Utc);
 
-    /// <summary>Gets or sets the registrant contact the list shows; <see langword="null"/> leaves the member out.</summary>
+    /// <summary>
+    /// Gets or sets the registrant contact the list shows; <see langword="null"/> leaves the member out.
+    /// </summary>
     public JsonObject? Contact { get; set; }
 
-    /// <summary>Gets or sets the records of the zone, exactly as the list shows them; <see langword="null"/> leaves the member out of the list.</summary>
+    /// <summary>
+    /// Gets or sets the records of the zone, exactly as the list shows them; <see langword="null"/> leaves the member
+    /// out of the list.
+    /// </summary>
     public List<JsonObject>? Records { get; set; } = [];
 
     /// <summary>Gets the nameservers last written.</summary>
@@ -88,6 +95,7 @@ public sealed class StubDomain
     /// <returns>The record.</returns>
     public static JsonObject Record(string type, string host, string content, int ttl, int? priority)
     {
-        return new JsonObject { ["type"] = type, ["name"] = host, ["content"] = content, ["ttl"] = ttl, ["priority"] = priority };
+        return new JsonObject { ["type"] = type, ["name"] = host, ["content"] = content, ["ttl"] = ttl,
+            ["priority"] = priority };
     }
 }

@@ -3,7 +3,9 @@ using Hostpanel.Sdk.Plugins.Registrar;
 
 namespace Innovayse.Hostpanel.Plugins.NameAm.Tests.Fixtures;
 
-/// <summary>The contexts the tests send. Every account, name and contact is invented and cannot work anywhere.</summary>
+/// <summary>
+/// The contexts the tests send. Every account, name and contact is invented and cannot work anywhere.
+/// </summary>
 public static class NameAmSamples
 {
     /// <summary>The address of the API the tests use; the stand-in answers whatever it is.</summary>
@@ -57,7 +59,8 @@ public static class NameAmSamples
     /// <returns>The context.</returns>
     public static RegistrarRegisterContext Register(bool testMode = false)
     {
-        return new RegistrarRegisterContext(Connection(testMode), DomainName, 1, true, true, ["ns1.example.test", "ns2.example.test"], Contact);
+        return new RegistrarRegisterContext(Connection(testMode), DomainName, 1, true, true, ["ns1.example.test",
+            "ns2.example.test"], Contact);
     }
 
     /// <summary>Builds an incoming transfer of the sample domain.</summary>
@@ -91,7 +94,8 @@ public static class NameAmSamples
     /// <param name="ttl">The time to live.</param>
     /// <param name="priority">The priority, or <see langword="null"/>.</param>
     /// <returns>The record, without a registrar side id.</returns>
-    public static RegistrarDnsRecord Record(RegistrarDnsRecordType type, string host, string value, int ttl = 300, int? priority = null)
+    public static RegistrarDnsRecord Record(RegistrarDnsRecordType type, string host, string value, int ttl = 300,
+        int? priority = null)
     {
         return new RegistrarDnsRecord(null, type, host, value, ttl, priority);
     }

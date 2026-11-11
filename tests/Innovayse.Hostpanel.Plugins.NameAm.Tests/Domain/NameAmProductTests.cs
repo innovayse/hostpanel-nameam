@@ -3,7 +3,9 @@ using Innovayse.Hostpanel.Plugins.NameAm.Domain.Enums;
 
 namespace Innovayse.Hostpanel.Plugins.NameAm.Tests.Domain;
 
-/// <summary>Reading the prices of a product exactly, with no guess where Name.am states two prices for one term.</summary>
+/// <summary>
+/// Reading the prices of a product exactly, with no guess where Name.am states two prices for one term.
+/// </summary>
 public sealed class NameAmProductTests
 {
     /// <summary>The name of a top level domain is written without a dot and in lower case.</summary>

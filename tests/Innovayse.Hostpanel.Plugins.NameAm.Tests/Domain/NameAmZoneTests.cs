@@ -11,13 +11,17 @@ public sealed class NameAmZoneTests
     /// <summary>A record of a type the host has no value for.</summary>
     private static readonly NameAmZoneRecord Caa = new("CAA", "@", "0 issue ca", 3600, null);
 
-    /// <summary>Two records are the same record when type, host and value agree, whatever the case of the type and host and the time to live.</summary>
+    /// <summary>
+    /// Two records are the same record when type, host and value agree, whatever the case of the type and host and the
+    /// time to live.
+    /// </summary>
     [Fact]
     public void IsSameRecord_IgnoresTheCaseOfTypeAndHostAndTheTimeToLive()
     {
         Web.IsSameRecord(new NameAmZoneRecord("a", "WWW", "192.0.2.1", 900, null)).Should().BeTrue();
         Web.IsSameRecord(new NameAmZoneRecord("A", "www", "192.0.2.2", 300, null)).Should().BeFalse();
-        new NameAmZoneRecord("TXT", "@", "Hello", 300, null).IsSameRecord(new NameAmZoneRecord("TXT", "@", "hello", 300, null)).Should().BeFalse();
+        new NameAmZoneRecord("TXT", "@", "Hello", 300, null).IsSameRecord(new NameAmZoneRecord("TXT", "@", "hello", 300,
+            null)).Should().BeFalse();
     }
 
     /// <summary>The same content needs the same time to live and priority too.</summary>
@@ -29,7 +33,9 @@ public sealed class NameAmZoneTests
         Web.HasSameContent(Web with { Priority = 5 }).Should().BeFalse();
     }
 
-    /// <summary>A record is valid with a type, host, value and non-negative time to live, and a priority where its type has one.</summary>
+    /// <summary>
+    /// A record is valid with a type, host, value and non-negative time to live, and a priority where its type has one.
+    /// </summary>
     /// <param name="type">The type.</param>
     /// <param name="host">The host.</param>
     /// <param name="value">The value.</param>
@@ -46,7 +52,8 @@ public sealed class NameAmZoneTests
     [InlineData("", "www", "192.0.2.1", 300, null, false)]
     [InlineData("A", " ", "192.0.2.1", 300, null, false)]
     [InlineData("A", "www", " ", 300, null, false)]
-    public void IsValid_ChecksTheRequiredParts(string type, string host, string value, int ttl, int? priority, bool valid)
+    public void IsValid_ChecksTheRequiredParts(string type, string host, string value, int ttl, int? priority,
+        bool valid)
     {
         new NameAmZoneRecord(type, host, value, ttl, priority).IsValid().Should().Be(valid);
     }

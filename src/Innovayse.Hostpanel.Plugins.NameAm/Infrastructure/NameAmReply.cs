@@ -11,8 +11,8 @@ internal sealed record NameAmReply(HttpStatusCode Status, string Body)
     public bool IsSuccess => Status >= HttpStatusCode.OK && Status < HttpStatusCode.MultipleChoices;
 
     /// <summary>
-    /// Gets a value indicating whether Name.am turned the request down outright: a 4xx other than a request timeout or a
-    /// rate limit. Nothing was processed then. Any other failure leaves the outcome unknown.
+    /// Gets a value indicating whether Name.am turned the request down outright: a 4xx other than a request timeout or
+    /// a rate limit. Nothing was processed then. Any other failure leaves the outcome unknown.
     /// </summary>
     public bool IsDefiniteRefusal =>
         Status >= HttpStatusCode.BadRequest
@@ -20,7 +20,10 @@ internal sealed record NameAmReply(HttpStatusCode Status, string Body)
         && Status != HttpStatusCode.RequestTimeout
         && Status != HttpStatusCode.TooManyRequests;
 
-    /// <summary>Throws unless the status is a success, with a fixed phrase that holds the status number and nothing Name.am said.</summary>
+    /// <summary>
+    /// Throws unless the status is a success, with a fixed phrase that holds the status number and nothing Name.am
+    /// said.
+    /// </summary>
     /// <exception cref="HttpRequestException">The status is not a success.</exception>
     public void EnsureSuccess()
     {

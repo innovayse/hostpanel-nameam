@@ -4,8 +4,8 @@ using Microsoft.Extensions.Configuration;
 namespace Innovayse.Hostpanel.Plugins.NameAm.Tests.Fixtures;
 
 /// <summary>
-/// The real plugin wired to the real Name.am client, with the host's transport replaced by the stand-in Name.am: the only
-/// thing faked is the HTTP boundary. It also holds the recorded log so a test can prove what never reaches it.
+/// The real plugin wired to the real Name.am client, with the host's transport replaced by the stand-in Name.am: the
+/// only thing faked is the HTTP boundary. It also holds the recorded log so a test can prove what never reaches it.
 /// </summary>
 public sealed class NameAmHarness
 {
@@ -16,7 +16,9 @@ public sealed class NameAmHarness
         Plugin = new NameAmRegistrarPlugin(configuration, new TypedLogger(Log), new StubNameAmTransport(Server));
     }
 
-    /// <summary>Gets the stand-in Name.am: arrange the account's domains, script its failures and read the requests it received.</summary>
+    /// <summary>
+    /// Gets the stand-in Name.am: arrange the account's domains, script its failures and read the requests it received.
+    /// </summary>
     public StubNameAmServer Server { get; } = new();
 
     /// <summary>Gets the log the plugin wrote.</summary>

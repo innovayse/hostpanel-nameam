@@ -5,10 +5,10 @@ using System.Text.Json.Nodes;
 namespace Innovayse.Hostpanel.Plugins.NameAm.Tests.Fixtures;
 
 /// <summary>
-/// The stand-in for Name.am, at the HTTP boundary and nowhere else: it keeps the domains of an invented account, applies
-/// the purchases and changes it receives and lists them back, so a repeat of a call meets the state the first one left, as
-/// it does at the real service. A path and method can also be scripted to answer something fixed, to play a failure. Every
-/// request is recorded.
+/// The stand-in for Name.am, at the HTTP boundary and nowhere else: it keeps the domains of an invented account,
+/// applies the purchases and changes it receives and lists them back, so a repeat of a call meets the state the first
+/// one left, as it does at the real service. A path and method can also be scripted to answer something fixed, to play
+/// a failure. Every request is recorded.
 /// </summary>
 public sealed class StubNameAmServer : HttpMessageHandler
 {
@@ -45,7 +45,9 @@ public sealed class StubNameAmServer : HttpMessageHandler
     /// <summary>Gets the requests received, in order.</summary>
     public IReadOnlyList<RecordedRequest> Requests => _requests;
 
-    /// <summary>Scripts the replies for a method and path, replacing an earlier script for them. The last reply repeats.</summary>
+    /// <summary>
+    /// Scripts the replies for a method and path, replacing an earlier script for them. The last reply repeats.
+    /// </summary>
     /// <param name="method">The HTTP method.</param>
     /// <param name="path">The path, with escapes kept.</param>
     /// <param name="replies">The replies in order.</param>
@@ -74,12 +76,14 @@ public sealed class StubNameAmServer : HttpMessageHandler
     }
 
     /// <inheritdoc/>
-    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,
+        CancellationToken cancellationToken)
     {
         var body = request.Content is null ? string.Empty : await request.Content.ReadAsStringAsync(cancellationToken);
         var uri = request.RequestUri ?? throw new InvalidOperationException("The request has no address.");
         var method = request.Method.Method;
-        _requests.Add(new RecordedRequest(method, uri.AbsoluteUri, uri.AbsolutePath, uri.Query, body, request.Headers.Authorization?.ToString()));
+        _requests.Add(new RecordedRequest(method, uri.AbsoluteUri, uri.AbsolutePath, uri.Query, body,
+            request.Headers.Authorization?.ToString()));
 
         if (_scripts.TryGetValue(Key(method, uri.AbsolutePath), out var queue))
         {
@@ -216,7 +220,8 @@ public sealed class StubNameAmServer : HttpMessageHandler
 
         return Json(
             HttpStatusCode.OK,
-            new JsonObject { ["docs"] = docs, ["page"] = page, ["totalPages"] = pages, ["hasNextPage"] = page < pages });
+            new JsonObject { ["docs"] = docs, ["page"] = page, ["totalPages"] = pages,
+                ["hasNextPage"] = page < pages });
     }
 
     /// <summary>Answers the availability check: a name is available when the account does not hold it.</summary>
@@ -234,7 +239,10 @@ public sealed class StubNameAmServer : HttpMessageHandler
         return Json(HttpStatusCode.OK, answers);
     }
 
-    /// <summary>Applies a purchase: a registration or a transfer adds the domain as pending, a renewal adds the years to the expiry.</summary>
+    /// <summary>
+    /// Applies a purchase: a registration or a transfer adds the domain as pending, a renewal adds the years to the
+    /// expiry.
+    /// </summary>
     /// <param name="body">The body.</param>
     /// <returns>The purchased items, or a refusal when the name is taken or the domain to renew is not held.</returns>
     private HttpResponseMessage Purchase(string body)
@@ -253,7 +261,8 @@ public sealed class StubNameAmServer : HttpMessageHandler
                 return Json(HttpStatusCode.BadRequest, new JsonObject { ["message"] = "Domain not found" });
             }
 
-            var years = int.Parse(((string)item["plan"]!["_id"]!).Split('_')[0], System.Globalization.CultureInfo.InvariantCulture);
+            var years = int.Parse(((string)item["plan"]!["_id"]!).Split('_')[0],
+                System.Globalization.CultureInfo.InvariantCulture);
             held.Expiration = held.Expiration?.AddYears(years);
             return Json(HttpStatusCode.OK, new JsonArray(item.DeepClone()));
         }

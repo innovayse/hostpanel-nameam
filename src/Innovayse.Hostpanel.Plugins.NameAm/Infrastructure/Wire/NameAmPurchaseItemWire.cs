@@ -5,7 +5,9 @@ namespace Innovayse.Hostpanel.Plugins.NameAm.Infrastructure.Wire;
 
 /// <summary>One item of the cart that <c>POST /client/carts/purchase</c> of Name.am buys.</summary>
 /// <param name="Name">The suffix the item is bought under.</param>
-/// <param name="Type">The kind of purchase: <c>domain_registration</c>, <c>domain_transfer</c> or <c>domain_renew</c>.</param>
+/// <param name="Type">
+/// The kind of purchase: <c>domain_registration</c>, <c>domain_transfer</c> or <c>domain_renew</c>.
+/// </param>
 /// <param name="Domain">The fully qualified domain name.</param>
 /// <param name="Plan">The plan the item is bought on.</param>
 /// <param name="TransferCode">The authorization code of a transfer; absent for the other kinds. Secret.</param>
@@ -26,7 +28,9 @@ internal sealed record NameAmPurchaseItemWire(
     NameAmContactWire? BillingContacts,
     IReadOnlyList<NameAmNameServerWire>? NameServers)
 {
-    /// <summary>Prints the record without its authorization code, so the generated <c>ToString</c> never reveals it.</summary>
+    /// <summary>
+    /// Prints the record without its authorization code, so the generated <c>ToString</c> never reveals it.
+    /// </summary>
     /// <param name="builder">The builder the generated <c>ToString</c> is assembling.</param>
     /// <returns>Always <see langword="true"/>: members are written.</returns>
     private bool PrintMembers(StringBuilder builder)

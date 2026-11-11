@@ -3,7 +3,10 @@ using Innovayse.Hostpanel.Plugins.NameAm.Domain.Enums;
 
 namespace Innovayse.Hostpanel.Plugins.NameAm.Infrastructure.Wire;
 
-/// <summary>The one place the plugin's own values are turned into the spelling of Name.am, and the plan words of Name.am are turned back.</summary>
+/// <summary>
+/// The one place the plugin's own values are turned into the spelling of Name.am, and the plan words of Name.am are
+/// turned back.
+/// </summary>
 internal static class NameAmWireMapper
 {
     /// <summary>The behaviour Name.am gives a registration plan.</summary>
@@ -29,7 +32,9 @@ internal static class NameAmWireMapper
 
     /// <summary>Reads the behaviour of a plan as listed in the product list.</summary>
     /// <param name="behavior">The text Name.am gave; may be absent.</param>
-    /// <returns>The kind of purchase the plan is for, or <see langword="null"/> for a behaviour the plugin does not buy.</returns>
+    /// <returns>
+    /// The kind of purchase the plan is for, or <see langword="null"/> for a behaviour the plugin does not buy.
+    /// </returns>
     public static NameAmPurchaseKind? KindOfBehavior(string? behavior)
     {
         if (string.Equals(behavior, RegisterBehavior, StringComparison.OrdinalIgnoreCase))
@@ -42,10 +47,14 @@ internal static class NameAmWireMapper
             return NameAmPurchaseKind.Transfer;
         }
 
-        return string.Equals(behavior, RenewBehavior, StringComparison.OrdinalIgnoreCase) ? NameAmPurchaseKind.Renewal : null;
+        return string.Equals(behavior, RenewBehavior, StringComparison.OrdinalIgnoreCase) ? NameAmPurchaseKind.Renewal
+            : null;
     }
 
-    /// <summary>Builds the cart item of a purchase. A renewal is bought on the renew plan, not on the register plan of the same term.</summary>
+    /// <summary>
+    /// Builds the cart item of a purchase. A renewal is bought on the renew plan, not on the register plan of the same
+    /// term.
+    /// </summary>
     /// <param name="purchase">The purchase.</param>
     /// <returns>The item for the cart.</returns>
     public static NameAmPurchaseItemWire ToItem(NameAmPurchase purchase)
@@ -82,7 +91,8 @@ internal static class NameAmWireMapper
         var contact = change.Contact is null ? null : ToContact(change.Contact);
         var nameServers = change.Nameservers is null ? null : ToNameServers(change.Nameservers);
         var records = change.Zone?
-            .Select(record => new NameAmDnsRecordWire(record.Type, record.Host, record.Value, record.Ttl, CreateRecordAction, record.Priority))
+            .Select(record => new NameAmDnsRecordWire(record.Type, record.Host, record.Value, record.Ttl,
+                CreateRecordAction, record.Priority))
             .ToList();
 
         return new NameAmDomainUpdateWire(
@@ -98,7 +108,9 @@ internal static class NameAmWireMapper
 
     /// <summary>Builds the contact block of a role.</summary>
     /// <param name="contact">The contact.</param>
-    /// <returns>The block; an absent organisation or second address line is an empty text, as Name.am expects.</returns>
+    /// <returns>
+    /// The block; an absent organisation or second address line is an empty text, as Name.am expects.
+    /// </returns>
     public static NameAmContactWire ToContact(NameAmContact contact)
     {
         return new NameAmContactWire(

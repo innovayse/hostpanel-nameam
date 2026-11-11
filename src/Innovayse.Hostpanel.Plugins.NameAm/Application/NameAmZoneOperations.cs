@@ -4,19 +4,24 @@ using Innovayse.Hostpanel.Plugins.NameAm.Application.Interfaces;
 using Innovayse.Hostpanel.Plugins.NameAm.Domain;
 using Microsoft.Extensions.Logging;
 using ActionResult = Hostpanel.Sdk.Plugins.Results.OperationResult<Hostpanel.Sdk.Plugins.Enums.RegistrarRefusalReason>;
-using RecordsResult = Hostpanel.Sdk.Plugins.Results.ValueResult<System.Collections.Generic.IReadOnlyList<Hostpanel.Sdk.Plugins.Registrar.RegistrarDnsRecord>, Hostpanel.Sdk.Plugins.Enums.RegistrarRefusalReason>;
+using RecordsResult = Hostpanel.Sdk.Plugins.Results.ValueResult<
+    System.Collections.Generic.IReadOnlyList<Hostpanel.Sdk.Plugins.Registrar.RegistrarDnsRecord>,
+    Hostpanel.Sdk.Plugins.Enums.RegistrarRefusalReason>;
 
 namespace Innovayse.Hostpanel.Plugins.NameAm.Application;
 
 /// <summary>
 /// The operations on the DNS zone of a domain. Name.am has no call for a single record: a change reads the whole zone,
-/// edits it and writes it back as a whole. A zone with a record the plugin cannot read is never written back, because the
-/// write would drop that record, and records of a type the host has no value for are written back untouched.
+/// edits it and writes it back as a whole. A zone with a record the plugin cannot read is never written back, because
+/// the write would drop that record, and records of a type the host has no value for are written back untouched.
 /// </summary>
 internal sealed class NameAmZoneOperations
 {
-    /// <summary>The fixed phrase for a zone that cannot be written back safely; nothing from Name.am is repeated.</summary>
-    private const string UnreadableZone = "The DNS zone holds a record that could not be read, so it was not rewritten.";
+    /// <summary>
+    /// The fixed phrase for a zone that cannot be written back safely; nothing from Name.am is repeated.
+    /// </summary>
+    private const string UnreadableZone =
+        "The DNS zone holds a record that could not be read, so it was not rewritten.";
 
     /// <summary>Opens the session every operation needs.</summary>
     private readonly NameAmSessionRunner _runner;
@@ -67,7 +72,10 @@ internal sealed class NameAmZoneOperations
     /// <summary>Adds a record to the zone.</summary>
     /// <param name="context">The account, the domain and the record.</param>
     /// <param name="ct">Cancellation token.</param>
-    /// <returns>Done, already applied when the zone holds a record with the same type, host and value, not found, or a refusal for a record that is not complete.</returns>
+    /// <returns>
+    /// Done, already applied when the zone holds a record with the same type, host and value, not found, or a refusal
+    /// for a record that is not complete.
+    /// </returns>
     public async Task<ActionResult> AddDnsRecordAsync(RegistrarDnsRecordContext context, CancellationToken ct)
     {
         var record = NameAmRecordMapper.ToZone(context.Record);
@@ -99,8 +107,8 @@ internal sealed class NameAmZoneOperations
     /// <param name="context">The account, the domain, the record as it is now and the content it should have.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>
-    /// Done, already applied when the record already has the updated content, not found when neither the current nor the
-    /// updated record is in the zone, or a refusal for a record that is not complete.
+    /// Done, already applied when the record already has the updated content, not found when neither the current nor
+    /// the updated record is in the zone, or a refusal for a record that is not complete.
     /// </returns>
     public async Task<ActionResult> UpdateDnsRecordAsync(RegistrarDnsRecordUpdateContext context, CancellationToken ct)
     {
@@ -140,7 +148,9 @@ internal sealed class NameAmZoneOperations
     /// <summary>Removes a record from the zone.</summary>
     /// <param name="context">The account, the domain and the record.</param>
     /// <param name="ct">Cancellation token.</param>
-    /// <returns>Done, already applied when the record is gone, or not found when the account does not hold the domain.</returns>
+    /// <returns>
+    /// Done, already applied when the record is gone, or not found when the account does not hold the domain.
+    /// </returns>
     public async Task<ActionResult> DeleteDnsRecordAsync(RegistrarDnsRecordRemovalContext context, CancellationToken ct)
     {
         var record = NameAmRecordMapper.ToZone(context.Record);
@@ -180,7 +190,8 @@ internal sealed class NameAmZoneOperations
     /// <param name="zone">The complete zone to write.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>Done, not found, or a refusal.</returns>
-    private static async Task<ActionResult> WriteAsync(INameAmSession session, string domainName, NameAmZone zone, CancellationToken ct)
+    private static async Task<ActionResult> WriteAsync(INameAmSession session, string domainName, NameAmZone zone,
+        CancellationToken ct)
     {
         var outcome = await session.UpdateDomainAsync(domainName, NameAmDomainChange.ForZone(zone), ct);
         return NameAmOutcomes.ResultForChange(outcome, RegistrarRefusalReason.DnsRecordInvalid);

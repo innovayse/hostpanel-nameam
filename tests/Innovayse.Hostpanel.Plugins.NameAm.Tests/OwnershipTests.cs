@@ -1,3 +1,5 @@
+using Innovayse.Hostpanel.Plugins.NameAm.Tests.Support;
+
 namespace Innovayse.Hostpanel.Plugins.NameAm.Tests;
 
 /// <summary>
@@ -11,10 +13,12 @@ public sealed class OwnershipTests
     /// <returns>The text of the file.</returns>
     private static string ReadRepositoryFile(string name)
     {
-        return File.ReadAllText(Path.Combine(ReleaseMetadataTests.RepositoryRoot(), name));
+        return File.ReadAllText(PluginFiles.FilePath(name));
     }
 
-    /// <summary>The notice names Innovayse as the owner and the Hostpanel contributors for the portions they wrote.</summary>
+    /// <summary>
+    /// The notice names Innovayse as the owner and the Hostpanel contributors for the portions they wrote.
+    /// </summary>
     [Fact]
     public void Notice_NamesInnovayseAndTheHostpanelContributors()
     {

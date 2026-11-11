@@ -9,7 +9,9 @@ namespace Innovayse.Hostpanel.Plugins.NameAm.Infrastructure.Wire;
 /// <param name="Token">The second factor field the API expects; always empty, because the account has none.</param>
 internal sealed record NameAmLoginWire(string Email, string Password, string Token)
 {
-    /// <summary>Prints the record without its account and password, so the generated <c>ToString</c> never reveals them.</summary>
+    /// <summary>
+    /// Prints the record without its account and password, so the generated <c>ToString</c> never reveals them.
+    /// </summary>
     /// <param name="builder">The builder the generated <c>ToString</c> is assembling.</param>
     /// <returns>Always <see langword="true"/>: members are written.</returns>
     private bool PrintMembers(StringBuilder builder)

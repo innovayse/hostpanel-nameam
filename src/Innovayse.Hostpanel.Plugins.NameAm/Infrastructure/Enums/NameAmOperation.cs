@@ -1,6 +1,9 @@
 namespace Innovayse.Hostpanel.Plugins.NameAm.Infrastructure.Enums;
 
-/// <summary>The calls the plugin makes to Name.am, named for the log: a line says which call answered, never what was in it. The values start at 1 and 0 is not valid.</summary>
+/// <summary>
+/// The calls the plugin makes to Name.am, named for the log: a line says which call answered, never what was in it. The
+/// values start at 1 and 0 is not valid.
+/// </summary>
 public enum NameAmOperation
 {
     /// <summary>The sign in.</summary>

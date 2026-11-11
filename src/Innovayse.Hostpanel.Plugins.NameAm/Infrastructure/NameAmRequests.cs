@@ -13,7 +13,9 @@ internal static class NameAmRequests
     /// <param name="transport">The host's transport; its address guard, timeouts and no retry rule apply.</param>
     /// <param name="method">The HTTP method.</param>
     /// <param name="url">The absolute address; it is never logged.</param>
-    /// <param name="json">The body, or <see langword="null"/> for a request without one. It can hold a secret and is never logged.</param>
+    /// <param name="json">
+    /// The body, or <see langword="null"/> for a request without one. It can hold a secret and is never logged.
+    /// </param>
     /// <param name="token">The access token, or <see langword="null"/> for the sign in.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The status and the body.</returns>

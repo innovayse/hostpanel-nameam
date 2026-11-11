@@ -1,8 +1,8 @@
 namespace Innovayse.Hostpanel.Plugins.NameAm.Infrastructure.Wire;
 
 /// <summary>
-/// The body of <c>PUT /client/domains/{name}</c> of Name.am. Each call changes one thing, so every member is optional and
-/// only the one being changed is sent.
+/// The body of <c>PUT /client/domains/{name}</c> of Name.am. Each call changes one thing, so every member is optional
+/// and only the one being changed is sent.
 /// </summary>
 /// <param name="WhoIsPrivacyStatus">Switches WHOIS privacy on or off.</param>
 /// <param name="TransferLock">Locks or unlocks the domain against transfer.</param>

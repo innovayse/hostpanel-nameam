@@ -5,7 +5,9 @@ using Innovayse.Hostpanel.Plugins.NameAm.Infrastructure.Json;
 
 namespace Innovayse.Hostpanel.Plugins.NameAm.Tests.Infrastructure;
 
-/// <summary>Turning the answers to a purchase and to a change into outcomes: only an answer that settles the matter becomes one.</summary>
+/// <summary>
+/// Turning the answers to a purchase and to a change into outcomes: only an answer that settles the matter becomes one.
+/// </summary>
 public sealed class NameAmWriteReaderTests
 {
     /// <summary>The statuses that settle a purchase read as their cause.</summary>
@@ -23,7 +25,9 @@ public sealed class NameAmWriteReaderTests
         NameAmWriteReader.ReadPurchase(new NameAmReply(status, "{}")).Should().Be(expected);
     }
 
-    /// <summary>The statuses that leave the outcome unknown throw, so a possibly placed order is never refused.</summary>
+    /// <summary>
+    /// The statuses that leave the outcome unknown throw, so a possibly placed order is never refused.
+    /// </summary>
     /// <param name="status">The status.</param>
     [Theory]
     [InlineData(HttpStatusCode.InternalServerError)]
@@ -37,7 +41,9 @@ public sealed class NameAmWriteReaderTests
         act.Should().Throw<HttpRequestException>().Which.StatusCode.Should().Be(status);
     }
 
-    /// <summary>A list of purchased items is accepted, and an error object is read for its wording, nested or not.</summary>
+    /// <summary>
+    /// A list of purchased items is accepted, and an error object is read for its wording, nested or not.
+    /// </summary>
     /// <param name="body">The body.</param>
     /// <param name="expected">The expected outcome.</param>
     [Theory]
@@ -62,10 +68,13 @@ public sealed class NameAmWriteReaderTests
     {
         var act = () => NameAmWriteReader.ReadPurchase(new NameAmReply(HttpStatusCode.OK, body));
 
-        act.Should().Throw<InvalidOperationException>().Which.Message.Should().NotContain("secret-page-text").And.NotContain("success");
+        act.Should().Throw<InvalidOperationException>().Which.Message.Should().NotContain("secret-page-text")
+            .And.NotContain("success");
     }
 
-    /// <summary>A change reads as accepted for a JSON success, not found for 404, and refused for the statuses that settle it.</summary>
+    /// <summary>
+    /// A change reads as accepted for a JSON success, not found for 404, and refused for the statuses that settle it.
+    /// </summary>
     /// <param name="status">The status.</param>
     /// <param name="expected">The expected outcome.</param>
     [Theory]

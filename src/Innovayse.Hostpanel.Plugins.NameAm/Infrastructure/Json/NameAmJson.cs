@@ -3,10 +3,14 @@ using System.Text.Json.Serialization;
 
 namespace Innovayse.Hostpanel.Plugins.NameAm.Infrastructure.Json;
 
-/// <summary>The one place the JSON of Name.am is parsed and written, and the small readers every reply reader shares.</summary>
+/// <summary>
+/// The one place the JSON of Name.am is parsed and written, and the small readers every reply reader shares.
+/// </summary>
 internal static class NameAmJson
 {
-    /// <summary>The fixed phrase for an answer that is not the API of Name.am; the answer itself is never repeated.</summary>
+    /// <summary>
+    /// The fixed phrase for an answer that is not the API of Name.am; the answer itself is never repeated.
+    /// </summary>
     public const string NotApi = "Name.am answered something that is not its API.";
 
     /// <summary>The options of the bodies sent to Name.am: camel case names, absent members left out.</summary>
@@ -42,7 +46,10 @@ internal static class NameAmJson
         }
     }
 
-    /// <summary>Reads one string member of an object, treating an absent or non-string member as absent so a partly filled answer still maps.</summary>
+    /// <summary>
+    /// Reads one string member of an object, treating an absent or non-string member as absent so a partly filled
+    /// answer still maps.
+    /// </summary>
     /// <param name="element">The element to read from.</param>
     /// <param name="name">The member name.</param>
     /// <returns>The text, or <see langword="null"/> when the member is absent or not a string.</returns>
@@ -58,7 +65,9 @@ internal static class NameAmJson
     /// <summary>Reads one whole-number member of an object.</summary>
     /// <param name="element">The element to read from.</param>
     /// <param name="name">The member name.</param>
-    /// <returns>The number, or <see langword="null"/> when the member is absent, not a number, or not a whole number that fits.</returns>
+    /// <returns>
+    /// The number, or <see langword="null"/> when the member is absent, not a number, or not a whole number that fits.
+    /// </returns>
     public static int? ReadInt(JsonElement element, string name)
     {
         return element.ValueKind == JsonValueKind.Object

@@ -4,12 +4,18 @@ using Innovayse.Hostpanel.Plugins.NameAm.Domain;
 
 namespace Innovayse.Hostpanel.Plugins.NameAm.Application;
 
-/// <summary>The one place a DNS record is turned from the shape of the host into the shape of Name.am and back.</summary>
+/// <summary>
+/// The one place a DNS record is turned from the shape of the host into the shape of Name.am and back.
+/// </summary>
 internal static class NameAmRecordMapper
 {
-    /// <summary>Converts a record of the host. The registrar side id is not used: Name.am has none the host could know.</summary>
+    /// <summary>
+    /// Converts a record of the host. The registrar side id is not used: Name.am has none the host could know.
+    /// </summary>
     /// <param name="record">The record as the host sends it.</param>
-    /// <returns>The record for the zone; a type the plugin does not know gives an empty type, which is never valid.</returns>
+    /// <returns>
+    /// The record for the zone; a type the plugin does not know gives an empty type, which is never valid.
+    /// </returns>
     public static NameAmZoneRecord ToZone(RegistrarDnsRecord record)
     {
         var type = record.Type switch
@@ -29,7 +35,10 @@ internal static class NameAmRecordMapper
 
     /// <summary>Converts a record of the zone.</summary>
     /// <param name="record">The record as Name.am lists it.</param>
-    /// <returns>The record for the host, or <see langword="null"/> when its type is one the host has no value for (the record stays in the zone).</returns>
+    /// <returns>
+    /// The record for the host, or <see langword="null"/> when its type is one the host has no value for (the record
+    /// stays in the zone).
+    /// </returns>
     public static RegistrarDnsRecord? ToRegistrar(NameAmZoneRecord record)
     {
         RegistrarDnsRecordType? type = record.Type.ToUpperInvariant() switch

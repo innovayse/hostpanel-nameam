@@ -2,7 +2,9 @@ using Innovayse.Hostpanel.Plugins.NameAm.Domain.Enums;
 
 namespace Innovayse.Hostpanel.Plugins.NameAm.Domain;
 
-/// <summary>One top level domain in the product list of Name.am, with the prices of the plans that could be read.</summary>
+/// <summary>
+/// One top level domain in the product list of Name.am, with the prices of the plans that could be read.
+/// </summary>
 /// <param name="Tld">The top level domain as written by <see cref="NormalizeTld"/>.</param>
 /// <param name="Plans">The plans whose term and price were readable.</param>
 public sealed record NameAmProduct(string Tld, IReadOnlyList<NameAmPlanPrice> Plans)
@@ -17,8 +19,8 @@ public sealed record NameAmProduct(string Tld, IReadOnlyList<NameAmPlanPrice> Pl
     }
 
     /// <summary>
-    /// Collects the prices by kind and term. A term that Name.am states twice with different prices is left out, because
-    /// choosing one would be a guess about money.
+    /// Collects the prices by kind and term. A term that Name.am states twice with different prices is left out,
+    /// because choosing one would be a guess about money.
     /// </summary>
     /// <returns>The prices, or <see langword="null"/> when no plan has a usable price.</returns>
     public NameAmTldPrices? ToPrices()

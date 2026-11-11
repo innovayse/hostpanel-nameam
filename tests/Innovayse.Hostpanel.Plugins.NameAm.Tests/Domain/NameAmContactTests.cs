@@ -2,14 +2,19 @@ using Innovayse.Hostpanel.Plugins.NameAm.Domain;
 
 namespace Innovayse.Hostpanel.Plugins.NameAm.Tests.Domain;
 
-/// <summary>The rules for a contact: when it is complete enough to order with, and that it never prints personal data.</summary>
+/// <summary>
+/// The rules for a contact: when it is complete enough to order with, and that it never prints personal data.
+/// </summary>
 public sealed class NameAmContactTests
 {
     /// <summary>A complete contact, invented.</summary>
     private static readonly NameAmContact Complete = new(
-        "Ani", "Hakobyan", null, "ani@example.test", "+374.10123456", "1 Main St", null, "Yerevan", string.Empty, "0010", "AM");
+        "Ani", "Hakobyan", null, "ani@example.test", "+374.10123456", "1 Main St", null, "Yerevan", string.Empty,
+            "0010", "AM");
 
-    /// <summary>A contact with every required detail is complete, with or without a state and a second address line.</summary>
+    /// <summary>
+    /// A contact with every required detail is complete, with or without a state and a second address line.
+    /// </summary>
     [Fact]
     public void IsCompleteForPurchase_WithEveryRequiredDetail_IsTrue()
     {
@@ -52,7 +57,8 @@ public sealed class NameAmContactTests
 
         text.Should()
             .NotContain("Ani").And.NotContain("Hakobyan").And.NotContain("ani@example.test").And.NotContain("+374")
-            .And.NotContain("Main St").And.NotContain("Yerevan").And.NotContain("0010").And.NotContain("Example LLC").And.NotContain("Flat 2")
+            .And.NotContain("Main St").And.NotContain("Yerevan").And.NotContain("0010").And.NotContain("Example LLC")
+                .And.NotContain("Flat 2")
             .And.Contain("Country = AM");
     }
 }

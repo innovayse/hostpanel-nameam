@@ -4,7 +4,10 @@ using Innovayse.Hostpanel.Plugins.NameAm.Infrastructure.Wire;
 
 namespace Innovayse.Hostpanel.Plugins.NameAm.Tests.Domain;
 
-/// <summary>Every record that holds a secret or a contact detail prints without it, so a log line or an exception message that includes one leaks nothing.</summary>
+/// <summary>
+/// Every record that holds a secret or a contact detail prints without it, so a log line or an exception message that
+/// includes one leaks nothing.
+/// </summary>
 public sealed class NameAmSecretPrintingTests
 {
     /// <summary>The authorization code used by these tests. Invented.</summary>
@@ -12,13 +15,15 @@ public sealed class NameAmSecretPrintingTests
 
     /// <summary>A contact, invented.</summary>
     private static readonly NameAmContact Contact = new(
-        "Ani", "Hakobyan", null, "ani@example.test", "+374.10123456", "1 Main St", null, "Yerevan", "Yerevan", "0010", "AM");
+        "Ani", "Hakobyan", null, "ani@example.test", "+374.10123456", "1 Main St", null, "Yerevan", "Yerevan", "0010",
+            "AM");
 
     /// <summary>A purchase hides its authorization code and its contact.</summary>
     [Fact]
     public void Purchase_HidesTheCodeAndTheContact()
     {
-        var purchase = new NameAmPurchase(NameAmPurchaseKind.Transfer, new NameAmDomainName("example", "am"), 1, Contact, Code, []);
+        var purchase = new NameAmPurchase(NameAmPurchaseKind.Transfer, new NameAmDomainName("example", "am"), 1,
+            Contact, Code, []);
 
         purchase.ToString().Should().NotContain(Code).And.NotContain("ani@example.test").And.NotContain("Hakobyan");
     }
@@ -36,7 +41,8 @@ public sealed class NameAmSecretPrintingTests
     {
         var login = new NameAmLoginWire("reseller@example.test", "secret-77", "second-factor").ToString();
         var contact = NameAmWireMapper.ToContact(Contact).ToString();
-        var item = NameAmWireMapper.ToItem(new NameAmPurchase(NameAmPurchaseKind.Transfer, new NameAmDomainName("example", "am"), 1, Contact, Code, [])).ToString();
+        var item = NameAmWireMapper.ToItem(new NameAmPurchase(NameAmPurchaseKind.Transfer,
+            new NameAmDomainName("example", "am"), 1, Contact, Code, [])).ToString();
 
         login.Should().NotContain("reseller").And.NotContain("secret-77").And.NotContain("second-factor");
         contact.Should().NotContain("ani@example.test").And.NotContain("Hakobyan");

@@ -9,8 +9,8 @@ namespace Innovayse.Hostpanel.Plugins.NameAm.Application;
 
 /// <summary>
 /// Opens the session every operation needs: it builds the connection from the account the host sent and signs in. An
-/// account that is not complete, or that Name.am rejects, is a refusal with no request sent for the operation itself, and a
-/// purchase or a change is never answered as done without Name.am doing it.
+/// account that is not complete, or that Name.am rejects, is a refusal with no request sent for the operation itself,
+/// and a purchase or a change is never answered as done without Name.am doing it.
 /// </summary>
 internal sealed class NameAmSessionRunner
 {
@@ -35,7 +35,10 @@ internal sealed class NameAmSessionRunner
     /// <param name="work">The requests of the operation, run only with a signed in session.</param>
     /// <param name="refuse">Builds the result of a refusal from its reason.</param>
     /// <param name="ct">Cancellation token.</param>
-    /// <returns>The result of <paramref name="work"/>, or the refusal built by <paramref name="refuse"/> with <see cref="RegistrarRefusalReason.AccessDenied"/> when the account is incomplete or rejected.</returns>
+    /// <returns>
+    /// The result of <paramref name="work"/>, or the refusal built by <paramref name="refuse"/> with
+    /// <see cref="RegistrarRefusalReason.AccessDenied"/> when the account is incomplete or rejected.
+    /// </returns>
     public async Task<TResult> RunAsync<TResult>(
         RegistrarConnection registrar,
         Func<INameAmSession, Task<TResult>> work,
@@ -59,11 +62,15 @@ internal sealed class NameAmSessionRunner
         return await work(session);
     }
 
-    /// <summary>Checks that the host can sign in to Name.am with the saved account. Unlike every other operation it answers instead of throwing when Name.am cannot be reached.</summary>
+    /// <summary>
+    /// Checks that the host can sign in to Name.am with the saved account. Unlike every other operation it answers
+    /// instead of throwing when Name.am cannot be reached.
+    /// </summary>
     /// <param name="registrar">The account to test.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The outcome of the test; Name.am states no version and no count, so the result has neither.</returns>
-    public async Task<PanelConnectionTestResult> TestConnectionAsync(RegistrarConnection registrar, CancellationToken ct)
+    public async Task<PanelConnectionTestResult> TestConnectionAsync(RegistrarConnection registrar,
+        CancellationToken ct)
     {
         var connection = Connect(registrar);
         if (connection is null)
@@ -92,7 +99,10 @@ internal sealed class NameAmSessionRunner
 
     /// <summary>Builds the connection from the account of the host.</summary>
     /// <param name="registrar">The account the host sent.</param>
-    /// <returns>The connection, or <see langword="null"/> when the account is not complete or its address is not an https address.</returns>
+    /// <returns>
+    /// The connection, or <see langword="null"/> when the account is not complete or its address is not an https
+    /// address.
+    /// </returns>
     private static NameAmConnection? Connect(RegistrarConnection registrar)
     {
         return NameAmConnection.Create(registrar.AccountName, registrar.ApiKey, registrar.ApiUrl, registrar.TestMode);

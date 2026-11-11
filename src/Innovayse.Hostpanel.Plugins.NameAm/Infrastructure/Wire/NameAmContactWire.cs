@@ -3,7 +3,10 @@ using Innovayse.Hostpanel.Plugins.NameAm.Domain;
 
 namespace Innovayse.Hostpanel.Plugins.NameAm.Infrastructure.Wire;
 
-/// <summary>One contact block in the JSON of Name.am, as it is sent for a role of a domain. It is personal data: the generated <c>ToString</c> prints every member except the country masked.</summary>
+/// <summary>
+/// One contact block in the JSON of Name.am, as it is sent for a role of a domain. It is personal data: the generated
+/// <c>ToString</c> prints every member except the country masked.
+/// </summary>
 /// <param name="FirstName">The first name.</param>
 /// <param name="LastName">The last name.</param>
 /// <param name="FullName">The first and last name joined.</param>
@@ -30,7 +33,9 @@ internal sealed record NameAmContactWire(
     string Zip,
     string Country)
 {
-    /// <summary>Prints the record without its personal data, so the generated <c>ToString</c> never reveals it.</summary>
+    /// <summary>
+    /// Prints the record without its personal data, so the generated <c>ToString</c> never reveals it.
+    /// </summary>
     /// <param name="builder">The builder the generated <c>ToString</c> is assembling.</param>
     /// <returns>Always <see langword="true"/>: members are written.</returns>
     private bool PrintMembers(StringBuilder builder)

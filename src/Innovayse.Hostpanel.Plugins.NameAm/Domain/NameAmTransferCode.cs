@@ -8,7 +8,9 @@ namespace Innovayse.Hostpanel.Plugins.NameAm.Domain;
 /// secret: the generated <c>ToString</c> prints it masked.
 /// </summary>
 /// <param name="Outcome">Whether Name.am holds the domain.</param>
-/// <param name="Code">The code, or <see langword="null"/> when the domain is not held or Name.am gave none. Secret.</param>
+/// <param name="Code">
+/// The code, or <see langword="null"/> when the domain is not held or Name.am gave none. Secret.
+/// </param>
 public sealed record NameAmTransferCode(NameAmLookupOutcome Outcome, string? Code)
 {
     /// <summary>Prints the record without its code, so the generated <c>ToString</c> never reveals it.</summary>

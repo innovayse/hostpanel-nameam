@@ -3,23 +3,29 @@ using Hostpanel.Sdk.Plugins.Registrar;
 using Innovayse.Hostpanel.Plugins.NameAm.Domain;
 using Innovayse.Hostpanel.Plugins.NameAm.Domain.Enums;
 using ActionResult = Hostpanel.Sdk.Plugins.Results.OperationResult<Hostpanel.Sdk.Plugins.Enums.RegistrarRefusalReason>;
-using ContactResult = Hostpanel.Sdk.Plugins.Results.ValueResult<Hostpanel.Sdk.Plugins.Registrar.RegistrarContact, Hostpanel.Sdk.Plugins.Enums.RegistrarRefusalReason>;
-using EppResult = Hostpanel.Sdk.Plugins.Results.ValueResult<Hostpanel.Sdk.Plugins.Registrar.RegistrarEppCode, Hostpanel.Sdk.Plugins.Enums.RegistrarRefusalReason>;
-using WhoisResult = Hostpanel.Sdk.Plugins.Results.ValueResult<Hostpanel.Sdk.Plugins.Registrar.RegistrarWhois, Hostpanel.Sdk.Plugins.Enums.RegistrarRefusalReason>;
+using ContactResult = Hostpanel.Sdk.Plugins.Results.ValueResult<Hostpanel.Sdk.Plugins.Registrar.RegistrarContact,
+    Hostpanel.Sdk.Plugins.Enums.RegistrarRefusalReason>;
+using EppResult = Hostpanel.Sdk.Plugins.Results.ValueResult<Hostpanel.Sdk.Plugins.Registrar.RegistrarEppCode,
+    Hostpanel.Sdk.Plugins.Enums.RegistrarRefusalReason>;
+using WhoisResult = Hostpanel.Sdk.Plugins.Results.ValueResult<Hostpanel.Sdk.Plugins.Registrar.RegistrarWhois,
+    Hostpanel.Sdk.Plugins.Enums.RegistrarRefusalReason>;
 
 namespace Innovayse.Hostpanel.Plugins.NameAm.Application;
 
 /// <summary>
 /// The operations on a domain the account holds: the nameservers, the WHOIS privacy and transfer lock switches, the
-/// authorization code, the contact and the WHOIS lookup. Name.am changes a domain with one call that sets the wanted state,
-/// so a repeat of a change ends in the same state and is answered as a success.
+/// authorization code, the contact and the WHOIS lookup. Name.am changes a domain with one call that sets the wanted
+/// state, so a repeat of a change ends in the same state and is answered as a success.
 /// </summary>
 internal sealed class NameAmDomainOperations
 {
     /// <summary>The name shown as the registrar that holds every domain of the account.</summary>
     public const string RegistrarName = "Name.am";
 
-    /// <summary>The fixed phrase for a domain list entry without the dates a WHOIS record needs; nothing from Name.am is repeated.</summary>
+    /// <summary>
+    /// The fixed phrase for a domain list entry without the dates a WHOIS record needs; nothing from Name.am is
+    /// repeated.
+    /// </summary>
     private const string UnreadableWhois = "Name.am gave no usable dates for the domain.";
 
     /// <summary>Opens the session every operation needs.</summary>
@@ -35,7 +41,10 @@ internal sealed class NameAmDomainOperations
     /// <summary>Replaces the nameservers of a domain.</summary>
     /// <param name="context">The account, the domain and the complete list.</param>
     /// <param name="ct">Cancellation token.</param>
-    /// <returns>Done, not found, or a refusal; an empty list or a blank nameserver is refused without a request, because it would leave the domain without a delegation.</returns>
+    /// <returns>
+    /// Done, not found, or a refusal; an empty list or a blank nameserver is refused without a request, because it
+    /// would leave the domain without a delegation.
+    /// </returns>
     public async Task<ActionResult> SetNameserversAsync(RegistrarNameserversContext context, CancellationToken ct)
     {
         if (context.Nameservers.Count == 0 || context.Nameservers.Any(string.IsNullOrWhiteSpace))
@@ -43,8 +52,10 @@ internal sealed class NameAmDomainOperations
             return ActionResult.Refused(RegistrarRefusalReason.NameserverInvalid);
         }
 
-        var change = NameAmDomainChange.ForNameservers([.. context.Nameservers.Select(nameserver => nameserver.Trim())]);
-        return await ChangeAsync(context.Connection, context.Domain.Name, change, RegistrarRefusalReason.NameserverInvalid, ct);
+        var change = NameAmDomainChange.ForNameservers([.. context.Nameservers.Select(nameserver
+            => nameserver.Trim())]);
+        return await ChangeAsync(context.Connection, context.Domain.Name, change,
+            RegistrarRefusalReason.NameserverInvalid, ct);
     }
 
     /// <summary>Switches the WHOIS privacy of a domain.</summary>
@@ -67,14 +78,17 @@ internal sealed class NameAmDomainOperations
         return await ChangeAsync(context.Connection, context.Domain.Name, change, RegistrarRefusalReason.Other, ct);
     }
 
-    /// <summary>Prepares an outgoing transfer by unlocking the domain; the code is then read with <see cref="GetEppCodeAsync"/>.</summary>
+    /// <summary>
+    /// Prepares an outgoing transfer by unlocking the domain; the code is then read with <see cref="GetEppCodeAsync"/>.
+    /// </summary>
     /// <param name="context">The account and the domain.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>Done, not found, or a refusal.</returns>
     public async Task<ActionResult> InitiateOutgoingTransferAsync(RegistrarDomainContext context, CancellationToken ct)
     {
         var change = NameAmDomainChange.ForTransferLock(false);
-        return await ChangeAsync(context.Connection, context.Domain.Name, change, RegistrarRefusalReason.TransferNotAllowed, ct);
+        return await ChangeAsync(context.Connection, context.Domain.Name, change,
+            RegistrarRefusalReason.TransferNotAllowed, ct);
     }
 
     /// <summary>Reads the authorization code of a domain.</summary>
@@ -104,7 +118,9 @@ internal sealed class NameAmDomainOperations
     /// <summary>Reads the registrant contact of a domain.</summary>
     /// <param name="context">The account and the domain.</param>
     /// <param name="ct">Cancellation token.</param>
-    /// <returns>The contact, or not found when the account does not hold the domain or Name.am shows no contact for it.</returns>
+    /// <returns>
+    /// The contact, or not found when the account does not hold the domain or Name.am shows no contact for it.
+    /// </returns>
     public async Task<ContactResult> GetContactAsync(RegistrarDomainContext context, CancellationToken ct)
     {
         return await _runner.RunAsync(
@@ -134,14 +150,17 @@ internal sealed class NameAmDomainOperations
         }
 
         var change = NameAmDomainChange.ForContact(contact);
-        return await ChangeAsync(context.Connection, context.Domain.Name, change, RegistrarRefusalReason.ContactInvalid, ct);
+        return await ChangeAsync(context.Connection, context.Domain.Name, change, RegistrarRefusalReason.ContactInvalid,
+            ct);
     }
 
     /// <summary>Looks a domain name up in the list of the account.</summary>
     /// <param name="context">The account and the name.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The WHOIS data, or not found when the account does not hold the name.</returns>
-    /// <exception cref="InvalidOperationException">Name.am listed the domain without the dates a WHOIS record needs.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// Name.am listed the domain without the dates a WHOIS record needs.
+    /// </exception>
     public async Task<WhoisResult> GetWhoisAsync(RegistrarWhoisContext context, CancellationToken ct)
     {
         return await _runner.RunAsync(
@@ -162,7 +181,8 @@ internal sealed class NameAmDomainOperations
                     throw new InvalidOperationException(UnreadableWhois);
                 }
 
-                return WhoisResult.Done(new RegistrarWhois(RegistrarName, RegistrantOf(domain.Registrant), createdAt.Value, expiresAt.Value));
+                return WhoisResult.Done(new RegistrarWhois(RegistrarName, RegistrantOf(domain.Registrant),
+                    createdAt.Value, expiresAt.Value));
             },
             WhoisResult.Refused,
             ct);
@@ -184,7 +204,8 @@ internal sealed class NameAmDomainOperations
     {
         return await _runner.RunAsync(
             connection,
-            async session => NameAmOutcomes.ResultForChange(await session.UpdateDomainAsync(domainName, change, ct), declined),
+            async session => NameAmOutcomes.ResultForChange(await session.UpdateDomainAsync(domainName, change, ct),
+                declined),
             ActionResult.Refused,
             ct);
     }

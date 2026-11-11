@@ -13,7 +13,10 @@ internal static class NameAmSignInReader
 
     /// <summary>Reads the access token.</summary>
     /// <param name="root">The root element of the answer.</param>
-    /// <returns>The token without the scheme word, or <see langword="null"/> when the answer holds none, which is how Name.am answers an account it does not accept.</returns>
+    /// <returns>
+    /// The token without the scheme word, or <see langword="null"/> when the answer holds none, which is how Name.am
+    /// answers an account it does not accept.
+    /// </returns>
     public static string? ReadToken(JsonElement root)
     {
         var token = NameAmJson.ReadString(root, TokenMember);

@@ -31,8 +31,8 @@ public sealed record NameAmContact(
     string Country)
 {
     /// <summary>
-    /// Tells whether every detail Name.am requires of a registrant is present. The state and the second address line are
-    /// optional, because not every country has them.
+    /// Tells whether every detail Name.am requires of a registrant is present. The state and the second address line
+    /// are optional, because not every country has them.
     /// </summary>
     /// <returns><see langword="true"/> when the contact can be sent in an order.</returns>
     public bool IsCompleteForPurchase()
@@ -47,7 +47,9 @@ public sealed record NameAmContact(
             && !string.IsNullOrWhiteSpace(Country);
     }
 
-    /// <summary>Prints the record without its personal data, so the generated <c>ToString</c> never reveals it.</summary>
+    /// <summary>
+    /// Prints the record without its personal data, so the generated <c>ToString</c> never reveals it.
+    /// </summary>
     /// <param name="builder">The builder the generated <c>ToString</c> is assembling.</param>
     /// <returns>Always <see langword="true"/>: members are written.</returns>
     private bool PrintMembers(StringBuilder builder)

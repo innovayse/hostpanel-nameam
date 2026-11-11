@@ -6,7 +6,10 @@ using Innovayse.Hostpanel.Plugins.NameAm.Tests.Fixtures;
 
 namespace Innovayse.Hostpanel.Plugins.NameAm.Tests.Application;
 
-/// <summary>The operations that sell and renew domains, against the stand-in Name.am: what is sent, what each answer of Name.am becomes, and what is never done.</summary>
+/// <summary>
+/// The operations that sell and renew domains, against the stand-in Name.am: what is sent, what each answer of Name.am
+/// becomes, and what is never done.
+/// </summary>
 public sealed class NameAmOrderTests
 {
     /// <summary>The path of the domain list.</summary>
@@ -16,7 +19,8 @@ public sealed class NameAmOrderTests
     private const string PurchasePath = "/client/carts/purchase";
 
     /// <summary>A list page that holds the sample domain, still pending.</summary>
-    private const string PendingListing = """{"docs":[{"domain":"example","tld":"am","status":"pending","records":[]}]}""";
+    private const string PendingListing =
+        """{"docs":[{"domain":"example","tld":"am","status":"pending","records":[]}]}""";
 
     /// <summary>A list page that holds nothing.</summary>
     private const string EmptyListing = """{"docs":[],"page":1,"totalPages":1,"hasNextPage":false}""";
@@ -28,6 +32,14 @@ public sealed class NameAmOrderTests
     private static int Count(NameAmHarness harness, string path)
     {
         return harness.Server.Requests.Count(request => request.Path == path);
+    }
+
+    /// <summary>Builds an availability check of a name.</summary>
+    /// <param name="name">The name.</param>
+    /// <returns>The context.</returns>
+    private static RegistrarAvailabilityContext Availability(string name)
+    {
+        return new RegistrarAvailabilityContext(NameAmSamples.Connection(), name);
     }
 
     /// <summary>A registration with no account saved is refused as access denied and nothing is sent.</summary>
@@ -56,7 +68,8 @@ public sealed class NameAmOrderTests
     public async Task Register_WithAnHttpAddress_IsRefusedAndSendsNothing()
     {
         var harness = new NameAmHarness();
-        var context = NameAmSamples.Register() with { Connection = NameAmSamples.Account("a@example.test", "secret", "http://api.name.am.test") };
+        var context = NameAmSamples.Register() with { Connection = NameAmSamples.Account("a@example.test", "secret",
+            "http://api.name.am.test") };
 
         var result = await harness.Plugin.RegisterAsync(context, CancellationToken.None);
 
@@ -64,13 +77,16 @@ public sealed class NameAmOrderTests
         harness.Server.Requests.Should().BeEmpty();
     }
 
-    /// <summary>A password Name.am rejects is refused as access denied after the sign in, with nothing bought.</summary>
+    /// <summary>
+    /// A password Name.am rejects is refused as access denied after the sign in, with nothing bought.
+    /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
     public async Task Register_WithARejectedPassword_IsRefusedAfterTheSignIn()
     {
         var harness = new NameAmHarness();
-        var context = NameAmSamples.Register() with { Connection = NameAmSamples.Account(StubNameAmServer.Email, "wrong") };
+        var context = NameAmSamples.Register() with { Connection = NameAmSamples.Account(StubNameAmServer.Email,
+            "wrong") };
 
         var result = await harness.Plugin.RegisterAsync(context, CancellationToken.None);
 
@@ -106,7 +122,10 @@ public sealed class NameAmOrderTests
         harness.Server.Requests.Should().BeEmpty();
     }
 
-    /// <summary>A registration sends the contact for every role, the plan of its term and the nameservers, and leaves the transfer code out.</summary>
+    /// <summary>
+    /// A registration sends the contact for every role, the plan of its term and the nameservers, and leaves the
+    /// transfer code out.
+    /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
     public async Task Register_SendsTheContactForEveryRoleTheTermAndTheNameservers()
@@ -120,18 +139,22 @@ public sealed class NameAmOrderTests
         ((string)item["type"]!).Should().Be("domain_registration");
         ((string)item["plan"]!["_id"]!).Should().Be("2_year_register");
         ((string)item["name"]!).Should().Be("am");
-        foreach (var role in new[] { "registrantContacts", "administrativeContacts", "technicalContacts", "billingContacts" })
+        foreach (var role in new[] { "registrantContacts", "administrativeContacts", "technicalContacts",
+            "billingContacts" })
         {
             ((string)item[role]!["firstName"]!).Should().Be("Ani");
             ((string)item[role]!["zip"]!).Should().Be("0010");
             ((string)item[role]!["fullName"]!).Should().Be("Ani Hakobyan");
         }
 
-        item["nameServers"]!.AsArray().Select(server => (string)server!["hostname"]!).Should().Equal("ns1.example.test", "ns2.example.test");
+        item["nameServers"]!.AsArray().Select(server => (string)server!["hostname"]!).Should().Equal("ns1.example.test",
+            "ns2.example.test");
         item.AsObject().ContainsKey("transferCode").Should().BeFalse();
     }
 
-    /// <summary>A registration asks the host to poll, except in test mode where Name.am never activates the domain.</summary>
+    /// <summary>
+    /// A registration asks the host to poll, except in test mode where Name.am never activates the domain.
+    /// </summary>
     /// <param name="testMode">Whether the account asks for test mode.</param>
     /// <param name="polls">Whether the order asks the host to poll.</param>
     /// <returns>A task that completes when the test has run.</returns>
@@ -148,7 +171,9 @@ public sealed class NameAmOrderTests
         result.Value.ExpiresAt.Should().BeNull("the purchase answer carries no expiry and none is invented");
     }
 
-    /// <summary>In test mode every request, the sign in included, carries the test parameter, and outside it none does.</summary>
+    /// <summary>
+    /// In test mode every request, the sign in included, carries the test parameter, and outside it none does.
+    /// </summary>
     /// <param name="testMode">Whether the account asks for test mode.</param>
     /// <returns>A task that completes when the test has run.</returns>
     [Theory]
@@ -170,7 +195,8 @@ public sealed class NameAmOrderTests
     public async Task Register_WhenPaymentIsRequired_IsRefusedForFundsWithoutReadingTheAccountAgain()
     {
         var harness = new NameAmHarness();
-        harness.Server.Script(HttpMethod.Post, PurchasePath, StubReply.Json(HttpStatusCode.PaymentRequired, """{"message":"Insufficient balance"}"""));
+        harness.Server.Script(HttpMethod.Post, PurchasePath, StubReply.Json(HttpStatusCode.PaymentRequired,
+            """{"message":"Insufficient balance"}"""));
 
         var result = await harness.Plugin.RegisterAsync(NameAmSamples.Register(), CancellationToken.None);
 
@@ -184,21 +210,26 @@ public sealed class NameAmOrderTests
     public async Task Register_WhenTheNameIsTaken_IsRefusedAsUnavailable()
     {
         var harness = new NameAmHarness();
-        harness.Server.Script(HttpMethod.Post, PurchasePath, StubReply.Json(HttpStatusCode.Conflict, """{"message":"Domain is taken"}"""));
+        harness.Server.Script(HttpMethod.Post, PurchasePath, StubReply.Json(HttpStatusCode.Conflict,
+            """{"message":"Domain is taken"}"""));
 
         var result = await harness.Plugin.RegisterAsync(NameAmSamples.Register(), CancellationToken.None);
 
         result.Reason.Should().Be(RegistrarRefusalReason.DomainUnavailable);
-        Count(harness, ListPath).Should().Be(2, "the account is read again to see whether an earlier attempt took the name");
+        Count(harness, ListPath).Should().Be(2,
+            "the account is read again to see whether an earlier attempt took the name");
     }
 
-    /// <summary>A refusal that turns out to be an earlier attempt of the same order is a success the account already holds.</summary>
+    /// <summary>
+    /// A refusal that turns out to be an earlier attempt of the same order is a success the account already holds.
+    /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
     public async Task Register_WhenRefusedButTheAccountNowHoldsTheName_IsAlreadyApplied()
     {
         var harness = new NameAmHarness();
-        harness.Server.Script(HttpMethod.Post, PurchasePath, StubReply.Json(HttpStatusCode.Conflict, """{"message":"Domain is taken"}"""));
+        harness.Server.Script(HttpMethod.Post, PurchasePath, StubReply.Json(HttpStatusCode.Conflict,
+            """{"message":"Domain is taken"}"""));
         harness.Server.Script(HttpMethod.Get, ListPath, StubReply.Ok(EmptyListing), StubReply.Ok(PendingListing));
 
         var result = await harness.Plugin.RegisterAsync(NameAmSamples.Register(), CancellationToken.None);
@@ -208,7 +239,9 @@ public sealed class NameAmOrderTests
         result.Value.RequiresPolling.Should().BeTrue();
     }
 
-    /// <summary>An error object in a 200 answer is read for its cause, and the message itself is not returned.</summary>
+    /// <summary>
+    /// An error object in a 200 answer is read for its cause, and the message itself is not returned.
+    /// </summary>
     /// <param name="message">The message of Name.am.</param>
     /// <param name="reason">The expected reason.</param>
     /// <returns>A task that completes when the test has run.</returns>
@@ -216,7 +249,8 @@ public sealed class NameAmOrderTests
     [InlineData("Domain already registered", RegistrarRefusalReason.DomainUnavailable)]
     [InlineData("Not enough: insufficient funds", RegistrarRefusalReason.InsufficientFunds)]
     [InlineData("Invalid plan", RegistrarRefusalReason.Other)]
-    public async Task Register_WhenTheBodyReportsAnError_IsRefusedForItsCause(string message, RegistrarRefusalReason reason)
+    public async Task Register_WhenTheBodyReportsAnError_IsRefusedForItsCause(string message,
+        RegistrarRefusalReason reason)
     {
         var harness = new NameAmHarness();
         harness.Server.Script(HttpMethod.Post, PurchasePath, StubReply.Ok($$"""{"message":"{{message}}"}"""));
@@ -235,7 +269,8 @@ public sealed class NameAmOrderTests
     [InlineData(HttpStatusCode.BadRequest, RegistrarRefusalReason.Other)]
     [InlineData(HttpStatusCode.UnprocessableEntity, RegistrarRefusalReason.Other)]
     [InlineData(HttpStatusCode.Forbidden, RegistrarRefusalReason.AccessDenied)]
-    public async Task Register_WhenNameAmDeclines_IsRefusedForItsStatus(HttpStatusCode status, RegistrarRefusalReason reason)
+    public async Task Register_WhenNameAmDeclines_IsRefusedForItsStatus(HttpStatusCode status,
+        RegistrarRefusalReason reason)
     {
         var harness = new NameAmHarness();
         harness.Server.Script(HttpMethod.Post, PurchasePath, StubReply.Json(status, "{}"));
@@ -245,7 +280,9 @@ public sealed class NameAmOrderTests
         result.Reason.Should().Be(reason);
     }
 
-    /// <summary>An answer that does not list a purchased item proves nothing, so the outcome is unknown and the call throws.</summary>
+    /// <summary>
+    /// An answer that does not list a purchased item proves nothing, so the outcome is unknown and the call throws.
+    /// </summary>
     /// <param name="body">The answer.</param>
     /// <returns>A task that completes when the test has run.</returns>
     [Theory]
@@ -261,12 +298,16 @@ public sealed class NameAmOrderTests
         await act.Should().ThrowAsync<InvalidOperationException>();
     }
 
-    /// <summary>A server error, a failed connection and a page that is not the API leave the outcome unknown, so each throws and nothing is refused.</summary>
+    /// <summary>
+    /// A server error, a failed connection and a page that is not the API leave the outcome unknown, so each throws and
+    /// nothing is refused.
+    /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
     public async Task Register_WhenTheOutcomeIsUnknown_Throws()
     {
-        foreach (var reply in new[] { StubReply.Json(HttpStatusCode.BadGateway, "{}"), StubReply.Down(), StubReply.Html("<html>maintenance</html>") })
+        foreach (var reply in new[] { StubReply.Json(HttpStatusCode.BadGateway, "{}"), StubReply.Down(),
+            StubReply.Html("<html>maintenance</html>") })
         {
             var harness = new NameAmHarness();
             harness.Server.Script(HttpMethod.Post, PurchasePath, reply);
@@ -294,13 +335,16 @@ public sealed class NameAmOrderTests
         result.Value!.RequiresPolling.Should().BeTrue();
     }
 
-    /// <summary>A transfer without a code is refused as a bad code without a request, and a taken name as not allowed.</summary>
+    /// <summary>
+    /// A transfer without a code is refused as a bad code without a request, and a taken name as not allowed.
+    /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
     public async Task Transfer_RefusesABlankCodeAndATakenName()
     {
         var blank = new NameAmHarness();
-        var blankResult = await blank.Plugin.TransferAsync(NameAmSamples.Transfer() with { EppCode = " " }, CancellationToken.None);
+        var blankResult = await blank.Plugin.TransferAsync(NameAmSamples.Transfer() with { EppCode = " " },
+            CancellationToken.None);
 
         var taken = new NameAmHarness();
         taken.Server.Script(HttpMethod.Post, PurchasePath, StubReply.Json(HttpStatusCode.Conflict, "{}"));
@@ -311,7 +355,9 @@ public sealed class NameAmOrderTests
         takenResult.Reason.Should().Be(RegistrarRefusalReason.TransferNotAllowed);
     }
 
-    /// <summary>A renewal is bought on the renew plan of its term, reports no invented expiry and is a success.</summary>
+    /// <summary>
+    /// A renewal is bought on the renew plan of its term, reports no invented expiry and is a success.
+    /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
     public async Task Renew_BuysTheRenewPlan_AndReportsNoExpiry()
@@ -343,7 +389,10 @@ public sealed class NameAmOrderTests
         harness.Server.Purchases.Should().BeEmpty();
     }
 
-    /// <summary>A refused renewal is never turned into a success because the account holds the domain, and the account is not read a second time.</summary>
+    /// <summary>
+    /// A refused renewal is never turned into a success because the account holds the domain, and the account is not
+    /// read a second time.
+    /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
     public async Task Renew_WhenRefused_StaysRefused()
@@ -358,13 +407,16 @@ public sealed class NameAmOrderTests
         Count(harness, ListPath).Should().Be(1);
     }
 
-    /// <summary>A renewal whose listed expiry is already at or past the held expiry plus the years is not bought again.</summary>
+    /// <summary>
+    /// A renewal whose listed expiry is already at or past the held expiry plus the years is not bought again.
+    /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
     public async Task Renew_WhenTheExpiryAlreadyCoversTheTerm_IsAlreadyApplied()
     {
         var harness = new NameAmHarness();
-        harness.Server.AddDomain(NameAmSamples.DomainName).Expiration = new DateTime(2028, 3, 15, 0, 0, 0, DateTimeKind.Utc);
+        harness.Server.AddDomain(NameAmSamples.DomainName).Expiration = new DateTime(2028, 3, 15, 0, 0, 0,
+            DateTimeKind.Utc);
 
         var result = await harness.Plugin.RenewAsync(
             NameAmSamples.Renew(1, new DateTimeOffset(2027, 3, 15, 0, 0, 0, TimeSpan.Zero)), CancellationToken.None);
@@ -374,7 +426,9 @@ public sealed class NameAmOrderTests
         harness.Server.Purchases.Should().BeEmpty();
     }
 
-    /// <summary>A domain still pending asks the host to keep polling, and one that is live reports its expiry as UTC.</summary>
+    /// <summary>
+    /// A domain still pending asks the host to keep polling, and one that is live reports its expiry as UTC.
+    /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
     public async Task CheckDomainActive_ReportsPendingAndLive()
@@ -384,7 +438,8 @@ public sealed class NameAmOrderTests
         domain.Status = "pending";
         domain.Expiration = null;
 
-        var pending = await harness.Plugin.CheckDomainActiveAsync(NameAmSamples.DomainContext(), CancellationToken.None);
+        var pending = await harness.Plugin.CheckDomainActiveAsync(NameAmSamples.DomainContext(),
+            CancellationToken.None);
         domain.Status = "ACTIVE";
         domain.Expiration = new DateTime(2031, 3, 15, 0, 0, 0, DateTimeKind.Utc);
         var live = await harness.Plugin.CheckDomainActiveAsync(NameAmSamples.DomainContext(), CancellationToken.None);
@@ -409,7 +464,9 @@ public sealed class NameAmOrderTests
         result.Value.ExpiresAt.Should().BeNull();
     }
 
-    /// <summary>A domain on the second page of the list is found, and one on no page is not found after the last page.</summary>
+    /// <summary>
+    /// A domain on the second page of the list is found, and one on no page is not found after the last page.
+    /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
     public async Task CheckDomainActive_FollowsThePagesOfTheList()
@@ -419,14 +476,19 @@ public sealed class NameAmOrderTests
         harness.Server.AddDomain(NameAmSamples.DomainName);
 
         var found = await harness.Plugin.CheckDomainActiveAsync(NameAmSamples.DomainContext(), CancellationToken.None);
-        var missing = await harness.Plugin.CheckDomainActiveAsync(NameAmSamples.DomainContext("ghost.am"), CancellationToken.None);
+        var missing = await harness.Plugin.CheckDomainActiveAsync(NameAmSamples.DomainContext("ghost.am"),
+            CancellationToken.None);
 
         found.Outcome.Should().Be(PanelOperationOutcome.Succeeded);
         missing.Outcome.Should().Be(PanelOperationOutcome.NotFound);
-        harness.Server.Requests.Where(request => request.Path == ListPath && request.Query.Contains("page=2")).Should().HaveCount(2);
+        harness.Server.Requests.Where(request => request.Path == ListPath && request.Query.Contains("page=2")).Should()
+            .HaveCount(2);
     }
 
-    /// <summary>A list that is not the shape of Name.am is not read as "no such domain", because a domain wrongly reported missing would be bought twice.</summary>
+    /// <summary>
+    /// A list that is not the shape of Name.am is not read as "no such domain", because a domain wrongly reported
+    /// missing would be bought twice.
+    /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
     public async Task Register_WhenTheListIsNotTheApi_ThrowsInsteadOfBuying()
@@ -440,7 +502,10 @@ public sealed class NameAmOrderTests
         harness.Server.Purchases.Should().BeEmpty();
     }
 
-    /// <summary>The availability check says a free name is available and a held name is not, and refuses a name without a suffix.</summary>
+    /// <summary>
+    /// The availability check says a free name is available and a held name is not, and refuses a name without a
+    /// suffix.
+    /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
     public async Task CheckAvailability_AnswersFromNameAm()
@@ -448,9 +513,9 @@ public sealed class NameAmOrderTests
         var harness = new NameAmHarness();
         harness.Server.AddDomain("taken.am");
 
-        var free = await harness.Plugin.CheckAvailabilityAsync(new RegistrarAvailabilityContext(NameAmSamples.Connection(), "free.am"), CancellationToken.None);
-        var taken = await harness.Plugin.CheckAvailabilityAsync(new RegistrarAvailabilityContext(NameAmSamples.Connection(), "taken.am"), CancellationToken.None);
-        var bad = await harness.Plugin.CheckAvailabilityAsync(new RegistrarAvailabilityContext(NameAmSamples.Connection(), "nodots"), CancellationToken.None);
+        var free = await harness.Plugin.CheckAvailabilityAsync(Availability("free.am"), CancellationToken.None);
+        var taken = await harness.Plugin.CheckAvailabilityAsync(Availability("taken.am"), CancellationToken.None);
+        var bad = await harness.Plugin.CheckAvailabilityAsync(Availability("nodots"), CancellationToken.None);
 
         free.Value!.IsAvailable.Should().BeTrue();
         taken.Value!.IsAvailable.Should().BeFalse();
@@ -467,12 +532,14 @@ public sealed class NameAmOrderTests
         var harness = new NameAmHarness();
         harness.Server.Script(HttpMethod.Post, "/client/domains/check", StubReply.Ok("{}"));
 
-        var act = () => harness.Plugin.CheckAvailabilityAsync(new RegistrarAvailabilityContext(NameAmSamples.Connection(), "free.am"), CancellationToken.None);
+        var act = () => harness.Plugin.CheckAvailabilityAsync(Availability("free.am"), CancellationToken.None);
 
         await act.Should().ThrowAsync<InvalidOperationException>();
     }
 
-    /// <summary>The price list reads both price shapes, skips what cannot be read and states each price exactly.</summary>
+    /// <summary>
+    /// The price list reads both price shapes, skips what cannot be read and states each price exactly.
+    /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
     public async Task GetTldPricing_ReadsExactPricesAndSkipsWhatCannotBeRead()
@@ -493,7 +560,8 @@ public sealed class NameAmOrderTests
             ]
             """;
 
-        var result = await harness.Plugin.GetTldPricingAsync(new RegistrarPricingContext(NameAmSamples.Connection()), CancellationToken.None);
+        var result = await harness.Plugin.GetTldPricingAsync(new RegistrarPricingContext(NameAmSamples.Connection()),
+            CancellationToken.None);
 
         var am = result.Value!.Should().ContainSingle().Which;
         am.Tld.Should().Be("am");
@@ -511,7 +579,8 @@ public sealed class NameAmOrderTests
         var harness = new NameAmHarness();
         harness.Server.ProductsJson = "{}";
 
-        var act = () => harness.Plugin.GetTldPricingAsync(new RegistrarPricingContext(NameAmSamples.Connection()), CancellationToken.None);
+        var act = () => harness.Plugin.GetTldPricingAsync(new RegistrarPricingContext(NameAmSamples.Connection()),
+            CancellationToken.None);
 
         await act.Should().ThrowAsync<InvalidOperationException>();
     }

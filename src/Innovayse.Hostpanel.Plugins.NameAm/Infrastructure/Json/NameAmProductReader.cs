@@ -6,9 +6,9 @@ using Innovayse.Hostpanel.Plugins.NameAm.Infrastructure.Wire;
 namespace Innovayse.Hostpanel.Plugins.NameAm.Infrastructure.Json;
 
 /// <summary>
-/// Reads the product list of Name.am. A product, or a plan within it, that does not have the expected shape is skipped, so
-/// one bad entry does not stop the rest from being priced. A term whose length cannot be read is skipped too: guessing it
-/// would put a price on the wrong term.
+/// Reads the product list of Name.am. A product, or a plan within it, that does not have the expected shape is skipped,
+/// so one bad entry does not stop the rest from being priced. A term whose length cannot be read is skipped too:
+/// guessing it would put a price on the wrong term.
 /// </summary>
 internal static class NameAmProductReader
 {
@@ -50,7 +50,8 @@ internal static class NameAmProductReader
         var tld = NameAmProduct.NormalizeTld(NameAmJson.ReadString(element, NameMember));
 
         // A product that is not an object has no name, so the member lookup below is only reached for an object.
-        if (tld is null || !element.TryGetProperty(PlansMember, out var plans) || plans.ValueKind != JsonValueKind.Array)
+        if (tld is null || !element.TryGetProperty(PlansMember, out var plans)
+            || plans.ValueKind != JsonValueKind.Array)
         {
             return null;
         }
@@ -70,7 +71,9 @@ internal static class NameAmProductReader
 
     /// <summary>Reads one plan.</summary>
     /// <param name="plan">The plan.</param>
-    /// <returns>The price, or <see langword="null"/> when the behaviour, the term or the price is missing or unusable.</returns>
+    /// <returns>
+    /// The price, or <see langword="null"/> when the behaviour, the term or the price is missing or unusable.
+    /// </returns>
     private static NameAmPlanPrice? ReadPlan(JsonElement plan)
     {
         var kind = NameAmWireMapper.KindOfBehavior(NameAmJson.ReadString(plan, "behavior"));
@@ -87,7 +90,10 @@ internal static class NameAmProductReader
         return new NameAmPlanPrice(kind.Value, years.Value, price.Value);
     }
 
-    /// <summary>Reads a price that Name.am sends either as a JSON number or as a numeric string. The value is read exactly, never rounded.</summary>
+    /// <summary>
+    /// Reads a price that Name.am sends either as a JSON number or as a numeric string. The value is read exactly,
+    /// never rounded.
+    /// </summary>
     /// <param name="element">The price element.</param>
     /// <returns>The price, or <see langword="null"/> when it is neither a number nor a numeric string.</returns>
     private static decimal? ReadPrice(JsonElement element)
@@ -96,7 +102,8 @@ internal static class NameAmProductReader
         {
             case JsonValueKind.Number when element.TryGetDecimal(out var number):
                 return number;
-            case JsonValueKind.String when decimal.TryParse(element.GetString(), NumberStyles.Number, CultureInfo.InvariantCulture, out var text):
+            case JsonValueKind.String when decimal.TryParse(element.GetString(), NumberStyles.Number,
+                CultureInfo.InvariantCulture, out var text):
                 return text;
             default:
                 return null;

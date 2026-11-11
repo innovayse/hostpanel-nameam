@@ -4,16 +4,22 @@ using Innovayse.Hostpanel.Plugins.NameAm.Application.Interfaces;
 using Innovayse.Hostpanel.Plugins.NameAm.Domain;
 using Innovayse.Hostpanel.Plugins.NameAm.Domain.Enums;
 using Microsoft.Extensions.Logging;
-using AvailabilityResult = Hostpanel.Sdk.Plugins.Results.ValueResult<Hostpanel.Sdk.Plugins.Registrar.RegistrarAvailability, Hostpanel.Sdk.Plugins.Enums.RegistrarRefusalReason>;
-using OrderResult = Hostpanel.Sdk.Plugins.Results.ValueResult<Hostpanel.Sdk.Plugins.Registrar.RegistrarOrder, Hostpanel.Sdk.Plugins.Enums.RegistrarRefusalReason>;
-using PricingResult = Hostpanel.Sdk.Plugins.Results.ValueResult<System.Collections.Generic.IReadOnlyList<Hostpanel.Sdk.Plugins.Registrar.RegistrarTldPricing>, Hostpanel.Sdk.Plugins.Enums.RegistrarRefusalReason>;
+using AvailabilityResult = Hostpanel.Sdk.Plugins.Results.ValueResult<
+    Hostpanel.Sdk.Plugins.Registrar.RegistrarAvailability,
+    Hostpanel.Sdk.Plugins.Enums.RegistrarRefusalReason>;
+using OrderResult = Hostpanel.Sdk.Plugins.Results.ValueResult<
+    Hostpanel.Sdk.Plugins.Registrar.RegistrarOrder,
+    Hostpanel.Sdk.Plugins.Enums.RegistrarRefusalReason>;
+using PricingResult = Hostpanel.Sdk.Plugins.Results.ValueResult<
+    System.Collections.Generic.IReadOnlyList<Hostpanel.Sdk.Plugins.Registrar.RegistrarTldPricing>,
+    Hostpanel.Sdk.Plugins.Enums.RegistrarRefusalReason>;
 
 namespace Innovayse.Hostpanel.Plugins.NameAm.Application;
 
 /// <summary>
-/// The operations that sell and renew domains: the availability check, a registration, an incoming transfer, a renewal, the
-/// check on a domain that is not live yet and the price list. A purchase is repeated by the host after a lost answer, so
-/// each one first asks Name.am whether the account already holds the domain and never buys twice.
+/// The operations that sell and renew domains: the availability check, a registration, an incoming transfer, a renewal,
+/// the check on a domain that is not live yet and the price list. A purchase is repeated by the host after a lost
+/// answer, so each one first asks Name.am whether the account already holds the domain and never buys twice.
 /// </summary>
 internal sealed class NameAmOrderOperations
 {
@@ -36,7 +42,8 @@ internal sealed class NameAmOrderOperations
     /// <param name="context">The account and the name.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The availability, or a refusal for a name that has no top level domain.</returns>
-    public async Task<AvailabilityResult> CheckAvailabilityAsync(RegistrarAvailabilityContext context, CancellationToken ct)
+    public async Task<AvailabilityResult> CheckAvailabilityAsync(RegistrarAvailabilityContext context,
+        CancellationToken ct)
     {
         var name = NameAmDomainName.Parse(context.DomainName);
         if (name is null)
@@ -46,7 +53,11 @@ internal sealed class NameAmOrderOperations
 
         return await _runner.RunAsync(
             context.Connection,
-            async session => AvailabilityResult.Done(new RegistrarAvailability(await session.CheckAvailabilityAsync(name, ct))),
+            async session =>
+            {
+                var available = await session.CheckAvailabilityAsync(name, ct);
+                return AvailabilityResult.Done(new RegistrarAvailability(available));
+            },
             AvailabilityResult.Refused,
             ct);
     }
@@ -75,12 +86,14 @@ internal sealed class NameAmOrderOperations
             return OrderResult.Refused(RegistrarRefusalReason.Other);
         }
 
-        var purchase = new NameAmPurchase(NameAmPurchaseKind.Registration, name, context.Years, contact, null, [.. context.Nameservers]);
+        var purchase = new NameAmPurchase(NameAmPurchaseKind.Registration, name, context.Years, contact, null,
+            [.. context.Nameservers]);
 
         // In test mode Name.am never activates the domain, so there is nothing to poll for.
         return await _runner.RunAsync(
             context.Connection,
-            session => PlaceAsync(session, purchase, !context.Connection.TestMode, RegistrarRefusalReason.DomainUnavailable, ct),
+            session => PlaceAsync(session, purchase, !context.Connection.TestMode,
+                RegistrarRefusalReason.DomainUnavailable, ct),
             OrderResult.Refused,
             ct);
     }
@@ -121,12 +134,15 @@ internal sealed class NameAmOrderOperations
     }
 
     /// <summary>
-    /// Renews a domain. The answer of Name.am carries no expiry, so a repeat after a lost answer is told apart by the expiry
-    /// the domain list shows against the one the host held before the first call.
+    /// Renews a domain. The answer of Name.am carries no expiry, so a repeat after a lost answer is told apart by the
+    /// expiry the domain list shows against the one the host held before the first call.
     /// </summary>
     /// <param name="context">The account, the domain, the years and the expiry the host held.</param>
     /// <param name="ct">Cancellation token.</param>
-    /// <returns>The order, already applied for a domain that was renewed, not found for a domain the account does not hold, or a refusal.</returns>
+    /// <returns>
+    /// The order, already applied for a domain that was renewed, not found for a domain the account does not hold, or a
+    /// refusal.
+    /// </returns>
     public async Task<OrderResult> RenewAsync(RegistrarRenewContext context, CancellationToken ct)
     {
         var name = NameAmDomainName.Parse(context.Domain.Name);
@@ -151,18 +167,22 @@ internal sealed class NameAmOrderOperations
                     return OrderResult.NotFound();
                 }
 
-                if (context.CurrentExpiresAt is { } before && domain.ExpiresAt is { } expires && expires >= before.AddYears(context.Years))
+                if (context.CurrentExpiresAt is { } before && domain.ExpiresAt is { } expires
+                    && expires >= before.AddYears(context.Years))
                 {
                     return OrderResult.AlreadyDone(new RegistrarOrder(name.Full, expires, false));
                 }
 
                 var outcome = await session.PurchaseAsync(purchase, ct);
 
-                // Holding the domain says nothing about whether it was renewed, so a refusal is never turned into a success here.
-                // The answer carries no expiry: reporting none lets the host extend the one it holds, where now plus the years would cost an early renewal its remaining days.
+                // Holding the domain says nothing about whether it was renewed, so a refusal is never turned into a
+                // success here.
+                // The answer carries no expiry: reporting none lets the host extend the one it holds, where now plus
+                // the years would cost an early renewal its remaining days.
                 return outcome == NameAmWriteOutcome.Accepted
                     ? OrderResult.Done(new RegistrarOrder(name.Full, null, false))
-                    : OrderResult.Refused(NameAmOutcomes.ReasonForPurchase(outcome, RegistrarRefusalReason.DomainUnavailable));
+                    : OrderResult.Refused(NameAmOutcomes.ReasonForPurchase(outcome,
+                        RegistrarRefusalReason.DomainUnavailable));
             },
             OrderResult.Refused,
             ct);
@@ -171,7 +191,10 @@ internal sealed class NameAmOrderOperations
     /// <summary>Asks whether a registration or a transfer that was accepted is live now.</summary>
     /// <param name="context">The account and the domain.</param>
     /// <param name="ct">Cancellation token.</param>
-    /// <returns>The order, still polling until Name.am reports the domain active, or not found while the account does not list it.</returns>
+    /// <returns>
+    /// The order, still polling until Name.am reports the domain active, or not found while the account does not list
+    /// it.
+    /// </returns>
     public async Task<OrderResult> CheckDomainActiveAsync(RegistrarDomainContext context, CancellationToken ct)
     {
         return await _runner.RunAsync(
@@ -203,7 +226,8 @@ internal sealed class NameAmOrderOperations
                     .. products
                         .Select(product => product.ToPrices())
                         .OfType<NameAmTldPrices>()
-                        .Select(prices => new RegistrarTldPricing(prices.Tld, NameAmTldPrices.Currency, prices.Register, prices.Transfer, prices.Renew)),
+                        .Select(prices => new RegistrarTldPricing(prices.Tld, NameAmTldPrices.Currency, prices.Register,
+                            prices.Transfer, prices.Renew)),
                 ];
                 return PricingResult.Done(pricing);
             },
@@ -212,8 +236,9 @@ internal sealed class NameAmOrderOperations
     }
 
     /// <summary>
-    /// Buys a registration or a transfer unless the account already holds the domain. A refusal can be an earlier attempt of
-    /// the same order whose answer was lost, so after one the account is read again before the order is refused.
+    /// Buys a registration or a transfer unless the account already holds the domain. A refusal can be an earlier
+    /// attempt of the same order whose answer was lost, so after one the account is read again before the order is
+    /// refused.
     /// </summary>
     /// <param name="session">The signed in session.</param>
     /// <param name="purchase">The item to buy.</param>
@@ -248,7 +273,8 @@ internal sealed class NameAmOrderOperations
             held = await session.FindDomainAsync(name, ct);
             if (held is not null)
             {
-                _logger.LogWarning("Name.am refused an order but the account already holds the domain; it counts as placed.");
+                _logger.LogWarning(
+                    "Name.am refused an order but the account already holds the domain; it counts as placed.");
                 return OrderResult.AlreadyDone(HeldOrder(name, held, polls));
             }
         }

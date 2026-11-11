@@ -4,8 +4,9 @@ using Innovayse.Hostpanel.Plugins.NameAm.Domain;
 namespace Innovayse.Hostpanel.Plugins.NameAm.Infrastructure.Json;
 
 /// <summary>
-/// Reads the domain list of the account and the availability answer. A body that is not the shape Name.am documents raises
-/// an exception instead of reading as "no such domain": a domain wrongly reported missing would be bought a second time.
+/// Reads the domain list of the account and the availability answer. A body that is not the shape Name.am documents
+/// raises an exception instead of reading as "no such domain": a domain wrongly reported missing would be bought a
+/// second time.
 /// </summary>
 internal static class NameAmDomainReader
 {
@@ -62,12 +63,14 @@ internal static class NameAmDomainReader
     }
 
     /// <summary>
-    /// Reads whether the list has a page after the one just read: the <c>hasNextPage</c> flag when the page carries one,
-    /// otherwise the <c>totalPages</c> count.
+    /// Reads whether the list has a page after the one just read: the <c>hasNextPage</c> flag when the page carries
+    /// one, otherwise the <c>totalPages</c> count.
     /// </summary>
     /// <param name="root">The root element of the page.</param>
     /// <param name="page">The number of the page that was read.</param>
-    /// <returns><see langword="true"/> when another page follows; a list that reports no paging is a single page.</returns>
+    /// <returns>
+    /// <see langword="true"/> when another page follows; a list that reports no paging is a single page.
+    /// </returns>
     public static bool HasNextPage(JsonElement root, int page)
     {
         var flag = NameAmJson.ReadBool(root, HasNextPageMember);
@@ -83,7 +86,10 @@ internal static class NameAmDomainReader
     /// <summary>Reads the answer to the availability check.</summary>
     /// <param name="root">The root element of the answer.</param>
     /// <param name="domainName">The fully qualified domain name that was asked about.</param>
-    /// <returns><see langword="true"/> when the answer says the name is available; <see langword="false"/> when it says it is not or does not mention it.</returns>
+    /// <returns>
+    /// <see langword="true"/> when the answer says the name is available; <see langword="false"/> when it says it is
+    /// not or does not mention it.
+    /// </returns>
     /// <exception cref="InvalidOperationException">The answer is not a list.</exception>
     public static bool ReadAvailability(JsonElement root, string domainName)
     {
@@ -95,7 +101,8 @@ internal static class NameAmDomainReader
         foreach (var item in root.EnumerateArray())
         {
             var available = NameAmJson.ReadBool(item, "available");
-            if (available is not null && string.Equals(NameAmJson.ReadString(item, "domain"), domainName, StringComparison.OrdinalIgnoreCase))
+            if (available is not null && string.Equals(NameAmJson.ReadString(item, "domain"), domainName,
+                StringComparison.OrdinalIgnoreCase))
             {
                 return available.Value;
             }
@@ -145,8 +152,8 @@ internal static class NameAmDomainReader
     }
 
     /// <summary>
-    /// Reads the zone of a domain. A zone cannot be told from one the list leaves out, so an entry without a record list
-    /// counts as unreadable too: writing the zone back from it would drop every record.
+    /// Reads the zone of a domain. A zone cannot be told from one the list leaves out, so an entry without a record
+    /// list counts as unreadable too: writing the zone back from it would drop every record.
     /// </summary>
     /// <param name="item">The domain entry.</param>
     /// <returns>The records that could be read, and whether any record or the list itself could not.</returns>
@@ -175,7 +182,10 @@ internal static class NameAmDomainReader
         return (new NameAmZone(readable), unreadable);
     }
 
-    /// <summary>Reads one record of a zone. The type and the content are required; a missing host is the zone itself and a missing time to live is the default.</summary>
+    /// <summary>
+    /// Reads one record of a zone. The type and the content are required; a missing host is the zone itself and a
+    /// missing time to live is the default.
+    /// </summary>
     /// <param name="element">The record.</param>
     /// <returns>The record, or <see langword="null"/> when it cannot be read as it stands.</returns>
     private static NameAmZoneRecord? ReadRecord(JsonElement element)
@@ -188,15 +198,20 @@ internal static class NameAmDomainReader
         }
 
         var host = NameAmJson.ReadString(element, "name");
-        if (!TryReadNumber(element, "ttl", NameAmZoneRecord.DefaultTtl, out var ttl) || !TryReadNumber(element, "priority", null, out var priority))
+        if (!TryReadNumber(element, "ttl", NameAmZoneRecord.DefaultTtl, out var ttl) || !TryReadNumber(element,
+            "priority", null, out var priority))
         {
             return null;
         }
 
-        return new NameAmZoneRecord(type, string.IsNullOrWhiteSpace(host) ? NameAmZoneRecord.ApexHost : host, content, ttl ?? NameAmZoneRecord.DefaultTtl, priority);
+        return new NameAmZoneRecord(type, string.IsNullOrWhiteSpace(host) ? NameAmZoneRecord.ApexHost : host, content,
+            ttl ?? NameAmZoneRecord.DefaultTtl, priority);
     }
 
-    /// <summary>Reads an optional whole-number member: absent or null reads as the fallback, anything else must be a whole number.</summary>
+    /// <summary>
+    /// Reads an optional whole-number member: absent or null reads as the fallback, anything else must be a whole
+    /// number.
+    /// </summary>
     /// <param name="element">The record.</param>
     /// <param name="name">The member name.</param>
     /// <param name="fallback">The value for an absent or null member.</param>

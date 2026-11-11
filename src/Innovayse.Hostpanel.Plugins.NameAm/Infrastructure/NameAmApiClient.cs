@@ -10,10 +10,13 @@ using Microsoft.Extensions.Logging;
 namespace Innovayse.Hostpanel.Plugins.NameAm.Infrastructure;
 
 /// <summary>
-/// The sign in to Name.am over the host's transport. Name.am issues a token for the account; the plugin keeps none between
-/// calls, so each operation signs in once and its session carries the token for that operation only.
+/// The sign in to Name.am over the host's transport. Name.am issues a token for the account; the plugin keeps none
+/// between calls, so each operation signs in once and its session carries the token for that operation only.
 /// </summary>
-/// <remarks>Logs carry the name of the call and the status number only: addresses, bodies, accounts and domains are never written.</remarks>
+/// <remarks>
+/// Logs carry the name of the call and the status number only: addresses, bodies, accounts and domains are never
+/// written.
+/// </remarks>
 internal sealed class NameAmApiClient : INameAmApi
 {
     /// <summary>The host's transport; it hands out a fresh client for each call.</summary>

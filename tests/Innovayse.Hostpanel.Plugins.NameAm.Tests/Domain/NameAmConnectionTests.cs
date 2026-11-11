@@ -11,7 +11,8 @@ public sealed class NameAmConnectionTests
     {
         var connection = NameAmConnection.Create(" reseller@example.test ", " secret ", null, true);
 
-        connection.Should().Be(new NameAmConnection("reseller@example.test", "secret", NameAmConnection.DefaultApiUrl, true));
+        connection.Should().Be(new NameAmConnection("reseller@example.test", "secret", NameAmConnection.DefaultApiUrl,
+            true));
     }
 
     /// <summary>A saved https address is kept without its trailing slash.</summary>
@@ -36,7 +37,10 @@ public sealed class NameAmConnectionTests
         NameAmConnection.Create(email, password, null, false).Should().BeNull();
     }
 
-    /// <summary>An address a password must not be sent to cannot be used: plain http, a relative address, embedded login, a query or a fragment.</summary>
+    /// <summary>
+    /// An address a password must not be sent to cannot be used: plain http, a relative address, embedded login, a
+    /// query or a fragment.
+    /// </summary>
     /// <param name="address">The address.</param>
     [Theory]
     [InlineData("http://api.name.am.test")]
@@ -54,7 +58,8 @@ public sealed class NameAmConnectionTests
     [Fact]
     public void ToString_MasksTheAccountAndThePassword()
     {
-        var text = new NameAmConnection("reseller@example.test", "secret-9", "https://api.name.am.test", false).ToString();
+        var text = new NameAmConnection("reseller@example.test", "secret-9", "https://api.name.am.test", false)
+            .ToString();
 
         text.Should().NotContain("reseller").And.NotContain("secret-9").And.Contain("https://api.name.am.test");
     }

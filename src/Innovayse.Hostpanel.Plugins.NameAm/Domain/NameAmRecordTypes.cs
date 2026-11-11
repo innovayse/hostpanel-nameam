@@ -1,6 +1,9 @@
 namespace Innovayse.Hostpanel.Plugins.NameAm.Domain;
 
-/// <summary>The record types the plugin offers the host, spelled as Name.am spells them. A zone can hold other types, which the plugin keeps untouched.</summary>
+/// <summary>
+/// The record types the plugin offers the host, spelled as Name.am spells them. A zone can hold other types, which the
+/// plugin keeps untouched.
+/// </summary>
 public static class NameAmRecordTypes
 {
     /// <summary>An IPv4 address.</summary>

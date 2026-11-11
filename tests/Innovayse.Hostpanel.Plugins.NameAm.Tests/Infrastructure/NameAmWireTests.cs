@@ -8,18 +8,25 @@ using Innovayse.Hostpanel.Plugins.NameAm.Infrastructure.Wire;
 
 namespace Innovayse.Hostpanel.Plugins.NameAm.Tests.Infrastructure;
 
-/// <summary>The spelling of Name.am: the addresses, the sign in answer, the product list and the bodies the plugin writes.</summary>
+/// <summary>
+/// The spelling of Name.am: the addresses, the sign in answer, the product list and the bodies the plugin writes.
+/// </summary>
 public sealed class NameAmWireTests
 {
-    /// <summary>An address is the API address and the path, and in test mode carries the test parameter after any existing query.</summary>
+    /// <summary>
+    /// An address is the API address and the path, and in test mode carries the test parameter after any existing
+    /// query.
+    /// </summary>
     [Fact]
     public void Url_AddsTheTestParameterOnlyInTestMode()
     {
         var live = new NameAmConnection("a@example.test", "secret", "https://api.name.am.test", false);
         var test = live with { TestMode = true };
 
-        NameAmEndpoints.Url(live, "/client/domains?page=2").Should().Be("https://api.name.am.test/client/domains?page=2");
-        NameAmEndpoints.Url(test, "/client/domains?page=2").Should().Be("https://api.name.am.test/client/domains?page=2&testmode=1");
+        NameAmEndpoints.Url(live, "/client/domains?page=2").Should()
+            .Be("https://api.name.am.test/client/domains?page=2");
+        NameAmEndpoints.Url(test, "/client/domains?page=2").Should()
+            .Be("https://api.name.am.test/client/domains?page=2&testmode=1");
         NameAmEndpoints.Url(test, "/auth/login").Should().Be("https://api.name.am.test/auth/login?testmode=1");
     }
 
@@ -33,7 +40,9 @@ public sealed class NameAmWireTests
         act.Should().Throw<ArgumentException>();
     }
 
-    /// <summary>The token is read with or without the scheme word, and an answer without one reads as no token.</summary>
+    /// <summary>
+    /// The token is read with or without the scheme word, and an answer without one reads as no token.
+    /// </summary>
     /// <param name="json">The answer.</param>
     /// <param name="expected">The expected token.</param>
     [Theory]
@@ -51,7 +60,10 @@ public sealed class NameAmWireTests
         NameAmSignInReader.ReadToken(document.RootElement).Should().Be(expected);
     }
 
-    /// <summary>The product reader skips what it cannot read, never guesses a term, and reads a price from a number or a string exactly.</summary>
+    /// <summary>
+    /// The product reader skips what it cannot read, never guesses a term, and reads a price from a number or a string
+    /// exactly.
+    /// </summary>
     [Fact]
     public void ProductReader_SkipsWhatItCannotRead()
     {
@@ -106,26 +118,35 @@ public sealed class NameAmWireTests
     [Fact]
     public void Update_WritesTheZoneAsCreatesWithTheNullPriority()
     {
-        var zone = new NameAmZone([new NameAmZoneRecord("A", "www", "192.0.2.1", 300, null), new NameAmZoneRecord("MX", "@", "mail", 60, 10)]);
+        var zone = new NameAmZone([new NameAmZoneRecord("A", "www", "192.0.2.1", 300, null), new NameAmZoneRecord("MX",
+            "@", "mail", 60, 10)]);
 
         var body = NameAmJson.Write(NameAmWireMapper.ToUpdate(NameAmDomainChange.ForZone(zone)));
 
         body.Should().Be(
-            """{"records":[{"type":"A","name":"www","content":"192.0.2.1","ttl":300,"action":"CREATE","priority":null},{"type":"MX","name":"@","content":"mail","ttl":60,"action":"CREATE","priority":10}]}""");
+            """{"records":[{"type":"A","name":"www","content":"192.0.2.1","""
+            + "\"ttl\":300,\"action\":\"CREATE\",\"priority\":null},"
+            + """{"type":"MX","name":"@","content":"mail","ttl":60,"action":"CREATE","priority":10}]}""");
     }
 
-    /// <summary>A renewal item has the renew plan and no contact, and a registration without nameservers leaves them out.</summary>
+    /// <summary>
+    /// A renewal item has the renew plan and no contact, and a registration without nameservers leaves them out.
+    /// </summary>
     [Fact]
     public void Item_ForARenewal_HasThePlanAndNoContact()
     {
-        var purchase = new NameAmPurchase(NameAmPurchaseKind.Renewal, new NameAmDomainName("example", "am"), 3, null, null, []);
+        var purchase = new NameAmPurchase(NameAmPurchaseKind.Renewal, new NameAmDomainName("example", "am"), 3, null,
+            null, []);
 
         var body = NameAmJson.Write(NameAmWireMapper.ToItem(purchase));
 
         body.Should().Be("""{"name":"am","type":"domain_renew","domain":"example.am","plan":{"_id":"3_year_renew"}}""");
     }
 
-    /// <summary>A reply is a success for 2xx, a definite refusal for 4xx other than a timeout or a rate limit, and anything else is unknown.</summary>
+    /// <summary>
+    /// A reply is a success for 2xx, a definite refusal for 4xx other than a timeout or a rate limit, and anything else
+    /// is unknown.
+    /// </summary>
     [Fact]
     public void Reply_ClassifiesTheStatus()
     {
@@ -150,7 +171,8 @@ public sealed class NameAmWireTests
     public void Date_ReadsUtcWithoutAnOffset()
     {
         NameAmDate.Parse("2031-03-15T00:00:00").Should().Be(new DateTimeOffset(2031, 3, 15, 0, 0, 0, TimeSpan.Zero));
-        NameAmDate.Parse("2031-03-15T04:00:00+04:00").Should().Be(new DateTimeOffset(2031, 3, 15, 0, 0, 0, TimeSpan.Zero));
+        NameAmDate.Parse("2031-03-15T04:00:00+04:00").Should().Be(new DateTimeOffset(2031, 3, 15, 0, 0, 0,
+            TimeSpan.Zero));
         NameAmDate.Parse("soon").Should().BeNull();
         NameAmDate.Parse(null).Should().BeNull();
     }

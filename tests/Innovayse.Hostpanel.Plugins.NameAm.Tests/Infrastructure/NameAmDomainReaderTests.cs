@@ -4,7 +4,10 @@ using Innovayse.Hostpanel.Plugins.NameAm.Infrastructure.Json;
 
 namespace Innovayse.Hostpanel.Plugins.NameAm.Tests.Infrastructure;
 
-/// <summary>Reading the domain list and the availability answer of Name.am, including the shapes that must not read as "no such domain".</summary>
+/// <summary>
+/// Reading the domain list and the availability answer of Name.am, including the shapes that must not read as "no such
+/// domain".
+/// </summary>
 public sealed class NameAmDomainReaderTests
 {
     /// <summary>Finds a domain on a page.</summary>
@@ -17,7 +20,9 @@ public sealed class NameAmDomainReaderTests
         return NameAmDomainReader.Find(document.RootElement, name);
     }
 
-    /// <summary>A domain is found by its label and suffix, whatever the case, and its status, dates, contact and zone are read.</summary>
+    /// <summary>
+    /// A domain is found by its label and suffix, whatever the case, and its status, dates, contact and zone are read.
+    /// </summary>
     [Fact]
     public void Find_ReadsTheWholeEntry()
     {
@@ -25,7 +30,8 @@ public sealed class NameAmDomainReaderTests
             """
             {"docs":[
               {"domain":"other","tld":"am","status":"active"},
-              {"domain":"Example","tld":"AM","status":"Active","registered":"2024-03-15T00:00:00","expiration":"2027-03-15T00:00:00",
+              {"domain":"Example","tld":"AM","status":"Active",
+               "registered":"2024-03-15T00:00:00","expiration":"2027-03-15T00:00:00",
                "registrantContacts":{"firstName":"Ani","lastName":"Hakobyan","zip":"0010"},
                "records":[{"type":"A","name":"www","content":"192.0.2.1","ttl":300,"priority":null},
                           {"type":"MX","content":"mail.example.test","ttl":60,"priority":10}]}]}
@@ -46,21 +52,28 @@ public sealed class NameAmDomainReaderTests
     public void Find_ReturnsNullForAnotherDomain_AndReadsPendingAsNotActive()
     {
         Find("""{"docs":[{"domain":"other","tld":"am"}]}""", "example.am").Should().BeNull();
-        Find("""{"docs":[{"domain":"example","tld":"am","status":"pending","records":[]}]}""", "example.am")!.IsActive.Should().BeFalse();
+        Find("""{"docs":[{"domain":"example","tld":"am","status":"pending","records":[]}]}""",
+            "example.am")!.IsActive.Should().BeFalse();
     }
 
     /// <summary>Dates that cannot be read are absent, never a guess.</summary>
     [Fact]
     public void Find_WithUnreadableDates_ReadsThemAsAbsent()
     {
-        var domain = Find("""{"docs":[{"domain":"example","tld":"am","registered":"soon","expiration":7,"records":[]}]}""", "example.am")!;
+        var domain = Find(
+            """{"docs":[{"domain":"example","tld":"am","registered":"soon","expiration":7,"records":[]}]}""",
+            "example.am")!;
 
         domain.RegisteredAt.Should().BeNull();
         domain.ExpiresAt.Should().BeNull();
     }
 
-    /// <summary>A record that cannot be read, or a list of records that is absent, marks the zone as unreadable.</summary>
-    /// <param name="records">The text that follows the label and suffix in the entry: a records member, or empty to leave it out.</param>
+    /// <summary>
+    /// A record that cannot be read, or a list of records that is absent, marks the zone as unreadable.
+    /// </summary>
+    /// <param name="records">
+    /// The text that follows the label and suffix in the entry: a records member, or empty to leave it out.
+    /// </param>
     [Theory]
     [InlineData(",\"records\":[{\"type\":\"A\",\"name\":\"www\"}]")]
     [InlineData(",\"records\":[{\"type\":\"A\",\"content\":\"192.0.2.1\",\"ttl\":\"soon\"}]")]
@@ -89,7 +102,10 @@ public sealed class NameAmDomainReaderTests
         act.Should().Throw<InvalidOperationException>();
     }
 
-    /// <summary>The next page is known from the flag, or from the page count when there is no flag, and a list without paging is one page.</summary>
+    /// <summary>
+    /// The next page is known from the flag, or from the page count when there is no flag, and a list without paging is
+    /// one page.
+    /// </summary>
     /// <param name="json">The page.</param>
     /// <param name="page">The page that was read.</param>
     /// <param name="expected">Whether another page follows.</param>
@@ -107,11 +123,14 @@ public sealed class NameAmDomainReaderTests
         NameAmDomainReader.HasNextPage(document.RootElement, page).Should().Be(expected);
     }
 
-    /// <summary>The availability answer is read for the name asked about, and a name it does not mention is not available.</summary>
+    /// <summary>
+    /// The availability answer is read for the name asked about, and a name it does not mention is not available.
+    /// </summary>
     [Fact]
     public void ReadAvailability_ReadsTheAnswerForTheName()
     {
-        using var document = JsonDocument.Parse("""[{"domain":"other.am","available":true},{"domain":"Example.am","available":true}]""");
+        using var document = JsonDocument.Parse(
+            """[{"domain":"other.am","available":true},{"domain":"Example.am","available":true}]""");
 
         NameAmDomainReader.ReadAvailability(document.RootElement, "example.am").Should().BeTrue();
         NameAmDomainReader.ReadAvailability(document.RootElement, "third.am").Should().BeFalse();

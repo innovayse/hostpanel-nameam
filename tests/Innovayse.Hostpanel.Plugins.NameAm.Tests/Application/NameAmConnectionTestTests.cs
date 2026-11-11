@@ -6,7 +6,10 @@ using Innovayse.Hostpanel.Plugins.NameAm.Tests.Fixtures;
 
 namespace Innovayse.Hostpanel.Plugins.NameAm.Tests.Application;
 
-/// <summary>The connection test: it signs in and nothing else, and unlike every other operation it answers instead of throwing when Name.am cannot be reached.</summary>
+/// <summary>
+/// The connection test: it signs in and nothing else, and unlike every other operation it answers instead of throwing
+/// when Name.am cannot be reached.
+/// </summary>
 public sealed class NameAmConnectionTestTests
 {
     /// <summary>Runs the connection test for an account.</summary>
@@ -15,7 +18,8 @@ public sealed class NameAmConnectionTestTests
     /// <returns>The result.</returns>
     private static Task<PanelConnectionTestResult> TestAsync(NameAmHarness harness, RegistrarConnection connection)
     {
-        return harness.Plugin.TestConnectionAsync(new RegistrarTestConnectionContext(connection), CancellationToken.None);
+        return harness.Plugin.TestConnectionAsync(new RegistrarTestConnectionContext(connection),
+            CancellationToken.None);
     }
 
     /// <summary>An account Name.am accepts is connected, and only the sign in is sent.</summary>
@@ -33,7 +37,9 @@ public sealed class NameAmConnectionTestTests
         harness.Server.Requests.Should().ContainSingle().Which.Path.Should().Be("/auth/login");
     }
 
-    /// <summary>The sign in sends the account in the body and the empty second factor field, never in the address.</summary>
+    /// <summary>
+    /// The sign in sends the account in the body and the empty second factor field, never in the address.
+    /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
     public async Task SignIn_SendsTheAccountInTheBodyOnly()
@@ -49,7 +55,9 @@ public sealed class NameAmConnectionTestTests
         ((string)request.Json!["token"]!).Should().BeEmpty();
     }
 
-    /// <summary>An account that is not saved, or whose address is not https, is reported as not configured and nothing is sent.</summary>
+    /// <summary>
+    /// An account that is not saved, or whose address is not https, is reported as not configured and nothing is sent.
+    /// </summary>
     /// <param name="email">The e-mail, or <see langword="null"/>.</param>
     /// <param name="password">The password, or <see langword="null"/>.</param>
     /// <param name="address">The address.</param>
@@ -69,7 +77,9 @@ public sealed class NameAmConnectionTestTests
         harness.Server.Requests.Should().BeEmpty();
     }
 
-    /// <summary>A password Name.am does not accept fails authentication, whether it answers 401 or an answer without a token.</summary>
+    /// <summary>
+    /// A password Name.am does not accept fails authentication, whether it answers 401 or an answer without a token.
+    /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
     public async Task RejectedAccount_FailsAuthentication()
@@ -85,12 +95,16 @@ public sealed class NameAmConnectionTestTests
         tokenlessResult.Outcome.Should().Be(PanelConnectionOutcome.AuthenticationFailed);
     }
 
-    /// <summary>A server that is down, errors, or answers a page that is not its API is unreachable, and the test does not throw.</summary>
+    /// <summary>
+    /// A server that is down, errors, or answers a page that is not its API is unreachable, and the test does not
+    /// throw.
+    /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
     public async Task UnreachableName_IsReportedAsUnreachable()
     {
-        foreach (var reply in new[] { StubReply.Down(), StubReply.Json(HttpStatusCode.BadGateway, "{}"), StubReply.Html("<html>maintenance</html>") })
+        foreach (var reply in new[] { StubReply.Down(), StubReply.Json(HttpStatusCode.BadGateway, "{}"),
+            StubReply.Html("<html>maintenance</html>") })
         {
             var harness = new NameAmHarness();
             harness.Server.Script(HttpMethod.Post, "/auth/login", reply);
@@ -110,12 +124,15 @@ public sealed class NameAmConnectionTestTests
         using var source = new CancellationTokenSource();
         await source.CancelAsync();
 
-        var act = () => harness.Plugin.TestConnectionAsync(new RegistrarTestConnectionContext(NameAmSamples.Connection()), source.Token);
+        var context = new RegistrarTestConnectionContext(NameAmSamples.Connection());
+        var act = () => harness.Plugin.TestConnectionAsync(context, source.Token);
 
         await act.Should().ThrowAsync<OperationCanceledException>();
     }
 
-    /// <summary>The token Name.am issues is sent as a bearer token on every later request, without the scheme word it came with.</summary>
+    /// <summary>
+    /// The token Name.am issues is sent as a bearer token on every later request, without the scheme word it came with.
+    /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
     public async Task IssuedToken_IsSentAsABearerToken()
@@ -126,6 +143,7 @@ public sealed class NameAmConnectionTestTests
         await harness.Plugin.CheckDomainActiveAsync(NameAmSamples.DomainContext(), CancellationToken.None);
 
         harness.Server.Requests[0].Authorization.Should().BeNull();
-        harness.Server.Requests.Skip(1).Should().OnlyContain(request => request.Authorization == $"Bearer {StubNameAmServer.Token}");
+        harness.Server.Requests.Skip(1).Should().OnlyContain(request
+            => request.Authorization == $"Bearer {StubNameAmServer.Token}");
     }
 }

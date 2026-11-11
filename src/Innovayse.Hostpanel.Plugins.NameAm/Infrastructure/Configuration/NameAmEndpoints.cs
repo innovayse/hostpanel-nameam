@@ -2,7 +2,9 @@ using Innovayse.Hostpanel.Plugins.NameAm.Domain;
 
 namespace Innovayse.Hostpanel.Plugins.NameAm.Infrastructure.Configuration;
 
-/// <summary>The paths of the Name.am API and the way an address is put together. No address built here carries a secret.</summary>
+/// <summary>
+/// The paths of the Name.am API and the way an address is put together. No address built here carries a secret.
+/// </summary>
 internal static class NameAmEndpoints
 {
     /// <summary>The sign in.</summary>
@@ -39,7 +41,10 @@ internal static class NameAmEndpoints
         return $"{Domains}/{Uri.EscapeDataString(domainName)}";
     }
 
-    /// <summary>Builds the absolute address of a request. In test mode every request, the sign in included, carries the test parameter.</summary>
+    /// <summary>
+    /// Builds the absolute address of a request. In test mode every request, the sign in included, carries the test
+    /// parameter.
+    /// </summary>
     /// <param name="connection">The account and the address of the API.</param>
     /// <param name="pathAndQuery">The path, with its query when it has one.</param>
     /// <returns>The absolute address; it is never logged.</returns>
