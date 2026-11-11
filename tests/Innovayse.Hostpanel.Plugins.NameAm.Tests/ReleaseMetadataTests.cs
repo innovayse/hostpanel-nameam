@@ -19,9 +19,20 @@ public sealed class ReleaseMetadataTests
     /// <summary>The longest release notes the marketplace accepts, in characters.</summary>
     private const int MaxNotesLength = 10000;
 
+    /// <summary>
+    /// The one licence identifier of the plugin: in the manifest, in the README, and agreeing with the LICENSE.
+    /// </summary>
+    private const string LicenceId = "AGPL-3.0";
+
     /// <summary>The permission names a manifest may declare.</summary>
-    private static readonly string[] KnownPermissions = ["process", "rawSockets", "reflectionEmit", "nativeInterop",
-        "fileSystem"];
+    private static readonly string[] KnownPermissions =
+    [
+        "process",
+        "rawSockets",
+        "reflectionEmit",
+        "nativeInterop",
+        "fileSystem",
+    ];
 
     /// <summary>A strict <c>major.minor.patch</c> version, the only form the host range accepts.</summary>
     private static readonly Regex StrictVersion = new(@"^\d+\.\d+\.\d+$", RegexOptions.CultureInvariant);
@@ -29,39 +40,44 @@ public sealed class ReleaseMetadataTests
     /// <summary>The heading of a released version in the changelog, <c>## [x.y.z]</c>, followed by anything.</summary>
     private static readonly Regex VersionHeading = new(@"^## \[(\d+\.\d+\.\d+)\]", RegexOptions.CultureInvariant);
 
-    /// <summary>Reads the lines of the changelog as written in the repository.</summary>
-    /// <returns>The lines of <c>CHANGELOG.md</c>.</returns>
-    private static string[] ReadChangelogLines()
-    {
-        return File.ReadAllLines(PluginFiles.FilePath("CHANGELOG.md"));
-    }
-
     /// <summary>Reads a text member of the manifest.</summary>
     /// <param name="manifest">The parsed manifest.</param>
     /// <param name="name">The member name.</param>
     /// <returns>The text, or <see langword="null"/> when the member is missing or is not text.</returns>
     private static string? Text(JsonDocument manifest, string name)
     {
-        return manifest.RootElement.TryGetProperty(name, out var member) && member.ValueKind == JsonValueKind.String
-            ? member.GetString()
-            : null;
+        if (manifest.RootElement.TryGetProperty(name, out var member) && member.ValueKind == JsonValueKind.String)
+        {
+            return member.GetString();
+        }
+
+        return null;
     }
 
-    /// <summary>The manifest names a licence that agrees with the LICENSE file of the repository.</summary>
+    /// <summary>The LICENSE file is the Affero licence, version 3, and the manifest names that one licence.</summary>
     [Fact]
     public void Manifest_NamesTheLicenceOfTheLicenceFile()
     {
         using var manifest = PluginFiles.ReadManifestDocument();
-        var licence = File.ReadAllText(PluginFiles.FilePath("LICENSE"));
-        var expected = licence.Contains("GNU AFFERO GENERAL PUBLIC LICENSE", StringComparison.Ordinal) ? "AGPL-3.0"
-            : "Proprietary";
+        var licence = PluginFiles.ReadText("LICENSE");
 
-        Assert.Equal(expected, Text(manifest, "license"));
+        licence.Should().Contain("GNU AFFERO GENERAL PUBLIC LICENSE");
+        licence.Should().Contain("Version 3");
+        Text(manifest, "license").Should().Be(LicenceId);
+    }
+
+    /// <summary>The README names the same licence identifier as the manifest, so the two cannot disagree.</summary>
+    [Fact]
+    public void Readme_NamesTheLicenceOfTheManifest()
+    {
+        using var manifest = PluginFiles.ReadManifestDocument();
+
+        PluginFiles.ReadText("README.md").Should().Contain($"`{Text(manifest, "license")}`");
     }
 
     /// <summary>
-    /// The host range starts at a strict version, and an upper bound, when there is one, is a strict version that is
-    /// not below it.
+    /// The host range starts at a strict version, and an upper bound, when there is one,
+    /// is a strict version that is not below it.
     /// </summary>
     [Fact]
     public void Manifest_DeclaresAStrictHostVersionRange()
@@ -70,13 +86,11 @@ public sealed class ReleaseMetadataTests
         var minimum = Text(manifest, "minHostVersion");
         var maximum = Text(manifest, "maxHostVersion");
 
-        Assert.NotNull(minimum);
-        Assert.Matches(StrictVersion, minimum!);
+        minimum.Should().MatchRegex(StrictVersion.ToString());
         if (maximum is not null)
         {
-            Assert.Matches(StrictVersion, maximum);
-            Assert.True(Version.Parse(maximum) >= Version.Parse(minimum!),
-                "maxHostVersion must not be below minHostVersion.");
+            maximum.Should().MatchRegex(StrictVersion.ToString());
+            Version.Parse(maximum).Should().BeGreaterThanOrEqualTo(Version.Parse(minimum!));
         }
     }
 
@@ -88,13 +102,10 @@ public sealed class ReleaseMetadataTests
     {
         using var manifest = PluginFiles.ReadManifestDocument();
 
-        Assert.True(manifest.RootElement.TryGetProperty("permissions", out var permissions),
-            "The manifest must state its permissions, even when it needs none.");
-        Assert.Equal(JsonValueKind.Array, permissions.ValueKind);
-        foreach (var permission in permissions.EnumerateArray())
-        {
-            Assert.Contains(permission.GetString() ?? string.Empty, KnownPermissions);
-        }
+        manifest.RootElement.TryGetProperty("permissions", out var permissions).Should().BeTrue(
+            "the manifest must state its permissions, even when it needs none");
+        permissions.ValueKind.Should().Be(JsonValueKind.Array);
+        permissions.EnumerateArray().Select(permission => permission.GetString()).Should().BeSubsetOf(KnownPermissions);
     }
 
     /// <summary>The documentation link is https and the support link is https or mailto.</summary>
@@ -105,24 +116,19 @@ public sealed class ReleaseMetadataTests
         var documentation = Text(manifest, "documentationUrl");
         var support = Text(manifest, "supportUrl");
 
-        Assert.NotNull(documentation);
-        Assert.StartsWith("https://", documentation!, StringComparison.Ordinal);
-        Assert.NotNull(support);
-        Assert.True(
-            support!.StartsWith("https://", StringComparison.Ordinal) || support.StartsWith("mailto:",
-                StringComparison.Ordinal),
-            "supportUrl must be an https address or a mailto address.");
+        documentation.Should().StartWith("https://");
+        support.Should().MatchRegex("^(https://|mailto:)");
     }
 
     /// <summary>
-    /// The changelog has a section for the version being released, long enough for the marketplace to accept it as
-    /// release notes.
+    /// The changelog has a section for the version being released, long enough
+    /// for the marketplace to accept it as release notes.
     /// </summary>
     [Fact]
     public void Changelog_HasReleaseNotesForTheVersion()
     {
         using var manifest = PluginFiles.ReadManifestDocument();
-        var lines = ReadChangelogLines();
+        var lines = PluginFiles.ReadLines("CHANGELOG.md");
 
         // A manifest that keeps a placeholder version (the release workflow fills it from the tag) is checked against
         // the newest section.
@@ -134,11 +140,11 @@ public sealed class ReleaseMetadataTests
 
         var heading = "## [" + version + "]";
         var start = Array.FindIndex(lines, line => line.StartsWith(heading, StringComparison.Ordinal));
-        Assert.True(start >= 0, "CHANGELOG.md has no section '" + heading + "'.");
+        start.Should().BeGreaterThanOrEqualTo(0, $"CHANGELOG.md needs a section '{heading}'");
 
-        var notes = string.Join('\n', lines.Skip(start + 1).TakeWhile(line => !line.StartsWith("## ",
-            StringComparison.Ordinal))).Trim();
+        var section = lines.Skip(start + 1).TakeWhile(line => !line.StartsWith("## ", StringComparison.Ordinal));
+        var notes = string.Join('\n', section).Trim();
 
-        Assert.InRange(notes.Length, MinNotesLength, MaxNotesLength);
+        notes.Length.Should().BeInRange(MinNotesLength, MaxNotesLength);
     }
 }

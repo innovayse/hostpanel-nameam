@@ -7,11 +7,26 @@ using Innovayse.Hostpanel.Plugins.NameAm.Tests.Fixtures;
 namespace Innovayse.Hostpanel.Plugins.NameAm.Tests.Application;
 
 /// <summary>
-/// The operations on a domain the account holds, against the stand-in Name.am: the request each one sends and what each
-/// answer becomes.
+/// The operations on a domain the account holds, against the stand-in Name.am: the request each one
+/// sends and what each answer becomes.
 /// </summary>
 public sealed class NameAmDomainTests
 {
+    /// <summary>The path of the sample domain.</summary>
+    private const string DomainPath = "/client/domains/example.am";
+
+    /// <summary>The cancellation token every call of these tests uses.</summary>
+    private static readonly CancellationToken Ct = CancellationToken.None;
+
+    /// <summary>The roles Name.am keeps a contact for.</summary>
+    private static readonly string[] ContactRoles =
+    [
+        "registrantContacts",
+        "administrativeContacts",
+        "technicalContacts",
+        "billingContacts",
+    ];
+
     /// <summary>Builds a harness whose account holds the sample domain.</summary>
     /// <returns>The harness.</returns>
     private static NameAmHarness HarnessWithDomain()
@@ -29,6 +44,30 @@ public sealed class NameAmDomainTests
         return harness.Server.Requests.Single(request => request.Method == "PUT");
     }
 
+    /// <summary>Builds a change of the nameservers of the sample domain.</summary>
+    /// <param name="nameservers">The complete list.</param>
+    /// <returns>The context.</returns>
+    private static RegistrarNameserversContext Nameservers(IReadOnlyList<string> nameservers)
+    {
+        return new RegistrarNameserversContext(NameAmSamples.Connection(), NameAmSamples.Domain, nameservers);
+    }
+
+    /// <summary>Builds a change of the contact of the sample domain.</summary>
+    /// <param name="contact">The contact.</param>
+    /// <returns>The context.</returns>
+    private static RegistrarContactContext ContactChange(RegistrarContact contact)
+    {
+        return new RegistrarContactContext(NameAmSamples.Connection(), NameAmSamples.Domain, contact);
+    }
+
+    /// <summary>Builds a WHOIS lookup of a name.</summary>
+    /// <param name="name">The name.</param>
+    /// <returns>The context.</returns>
+    private static RegistrarWhoisContext Whois(string name)
+    {
+        return new RegistrarWhoisContext(NameAmSamples.Connection(), name);
+    }
+
     /// <summary>The registrar lock sends exactly the lock and nothing else.</summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
@@ -36,7 +75,7 @@ public sealed class NameAmDomainTests
     {
         var harness = HarnessWithDomain();
 
-        var result = await harness.Plugin.SetRegistrarLockAsync(NameAmSamples.Flag(true), CancellationToken.None);
+        var result = await harness.Plugin.SetRegistrarLockAsync(NameAmSamples.Flag(true), Ct);
 
         result.Outcome.Should().Be(PanelOperationOutcome.Succeeded);
         Change(harness).Body.Should().Be("""{"transferLock":true}""");
@@ -49,7 +88,7 @@ public sealed class NameAmDomainTests
     {
         var harness = HarnessWithDomain();
 
-        await harness.Plugin.SetWhoisPrivacyAsync(NameAmSamples.Flag(true), CancellationToken.None);
+        await harness.Plugin.SetWhoisPrivacyAsync(NameAmSamples.Flag(true), Ct);
 
         Change(harness).Body.Should().Be("""{"whoIsPrivacyStatus":true}""");
     }
@@ -61,7 +100,7 @@ public sealed class NameAmDomainTests
     {
         var harness = HarnessWithDomain();
 
-        await harness.Plugin.InitiateOutgoingTransferAsync(NameAmSamples.DomainContext(), CancellationToken.None);
+        await harness.Plugin.InitiateOutgoingTransferAsync(NameAmSamples.DomainContext(), Ct);
 
         Change(harness).Body.Should().Be("""{"transferLock":false}""");
     }
@@ -73,13 +112,12 @@ public sealed class NameAmDomainTests
     {
         var harness = new NameAmHarness();
         harness.Server.Script(HttpMethod.Put, "/client/domains/a%2Fb.am", StubReply.Ok("{}"));
-        var context = new RegistrarFlagContext(NameAmSamples.Connection(), new RegistrarDomain("a/b.am", "a/b.am"),
-            true);
+        var domain = new RegistrarDomain("a/b.am", "a/b.am");
+        var context = new RegistrarFlagContext(NameAmSamples.Connection(), domain, true);
 
-        await harness.Plugin.SetRegistrarLockAsync(context, CancellationToken.None);
+        await harness.Plugin.SetRegistrarLockAsync(context, Ct);
 
-        var change = Change(harness);
-        change.Path.Should().Contain("a%2Fb.am").And.NotContain("a/b.am");
+        Change(harness).Path.Should().Contain("a%2Fb.am").And.NotContain("a/b.am");
     }
 
     /// <summary>The nameservers are sent as a complete ordered list.</summary>
@@ -88,18 +126,16 @@ public sealed class NameAmDomainTests
     public async Task SetNameservers_SendsTheCompleteList()
     {
         var harness = HarnessWithDomain();
-        var context = new RegistrarNameserversContext(NameAmSamples.Connection(), NameAmSamples.Domain,
-            ["ns1.example.test", " ns2.example.test "]);
 
-        await harness.Plugin.SetNameserversAsync(context, CancellationToken.None);
+        await harness.Plugin.SetNameserversAsync(Nameservers(["ns1.example.test", " ns2.example.test "]), Ct);
 
         Change(harness).Body.Should().Be(
             """{"nameServers":[{"hostname":"ns1.example.test"},{"hostname":"ns2.example.test"}]}""");
     }
 
     /// <summary>
-    /// An empty list or a blank nameserver is refused without a request, because it would leave the domain without a
-    /// delegation.
+    /// An empty list or a blank nameserver is refused without a request,
+    /// because it would leave the domain without a delegation.
     /// </summary>
     /// <param name="first">The first nameserver, or <see langword="null"/> for an empty list.</param>
     /// <returns>A task that completes when the test has run.</returns>
@@ -111,9 +147,7 @@ public sealed class NameAmDomainTests
         var harness = HarnessWithDomain();
         IReadOnlyList<string> list = first is null ? Array.Empty<string>() : new[] { first };
 
-        var result = await harness.Plugin.SetNameserversAsync(
-            new RegistrarNameserversContext(NameAmSamples.Connection(), NameAmSamples.Domain, list),
-                CancellationToken.None);
+        var result = await harness.Plugin.SetNameserversAsync(Nameservers(list), Ct);
 
         result.Reason.Should().Be(RegistrarRefusalReason.NameserverInvalid);
         harness.Server.Requests.Should().BeEmpty();
@@ -128,35 +162,41 @@ public sealed class NameAmDomainTests
     public async Task Change_WhenDeclined_IsRefusedWithTheFittingReason()
     {
         var harness = HarnessWithDomain();
-        harness.Server.Script(HttpMethod.Put, "/client/domains/example.am", StubReply.Json(HttpStatusCode.BadRequest,
-            "{}"), StubReply.Json(HttpStatusCode.Forbidden, "{}"));
-        var nameservers = new RegistrarNameserversContext(NameAmSamples.Connection(), NameAmSamples.Domain,
-            ["ns1.example.test"]);
+        var declinedReply = StubReply.Json(HttpStatusCode.BadRequest, "{}");
+        var forbiddenReply = StubReply.Json(HttpStatusCode.Forbidden, "{}");
+        harness.Server.Script(HttpMethod.Put, DomainPath, declinedReply, forbiddenReply);
 
-        var declined = await harness.Plugin.SetNameserversAsync(nameservers, CancellationToken.None);
-        var forbidden = await harness.Plugin.SetRegistrarLockAsync(NameAmSamples.Flag(true), CancellationToken.None);
+        var declined = await harness.Plugin.SetNameserversAsync(Nameservers(["ns1.example.test"]), Ct);
+        var forbidden = await harness.Plugin.SetRegistrarLockAsync(NameAmSamples.Flag(true), Ct);
 
         declined.Reason.Should().Be(RegistrarRefusalReason.NameserverInvalid);
         forbidden.Reason.Should().Be(RegistrarRefusalReason.AccessDenied);
     }
 
-    /// <summary>
-    /// A change whose outcome is unknown throws: a server error, and a 200 that is a page of some other service.
-    /// </summary>
+    /// <summary>A change that Name.am fails with a server error throws, and nothing is refused.</summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
-    public async Task Change_WhenTheOutcomeIsUnknown_Throws()
+    public async Task Change_WhenTheServerFails_ThrowsAnHttpRequestException()
     {
-        foreach (var reply in new[] { StubReply.Json(HttpStatusCode.InternalServerError, "{}"),
-            StubReply.Html("<html>maintenance</html>") })
-        {
-            var harness = HarnessWithDomain();
-            harness.Server.Script(HttpMethod.Put, "/client/domains/example.am", reply);
+        var harness = HarnessWithDomain();
+        harness.Server.Script(HttpMethod.Put, DomainPath, StubReply.Json(HttpStatusCode.InternalServerError, "{}"));
 
-            var act = () => harness.Plugin.SetWhoisPrivacyAsync(NameAmSamples.Flag(true), CancellationToken.None);
+        var act = () => harness.Plugin.SetWhoisPrivacyAsync(NameAmSamples.Flag(true), Ct);
 
-            await act.Should().ThrowAsync<Exception>();
-        }
+        await act.Should().ThrowExactlyAsync<HttpRequestException>();
+    }
+
+    /// <summary>A 200 that is a page of some other service proves no change, so the call throws.</summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task Change_WhenTheAnswerIsNotTheApi_ThrowsAnInvalidOperationException()
+    {
+        var harness = HarnessWithDomain();
+        harness.Server.Script(HttpMethod.Put, DomainPath, StubReply.Html("<html>maintenance</html>"));
+
+        var act = () => harness.Plugin.SetWhoisPrivacyAsync(NameAmSamples.Flag(true), Ct);
+
+        await act.Should().ThrowExactlyAsync<InvalidOperationException>();
     }
 
     /// <summary>Automatic renewal and the cancelling of a transfer are not supported and send nothing.</summary>
@@ -166,8 +206,8 @@ public sealed class NameAmDomainTests
     {
         var harness = HarnessWithDomain();
 
-        var autoRenew = await harness.Plugin.SetAutoRenewAsync(NameAmSamples.Flag(true), CancellationToken.None);
-        var cancel = await harness.Plugin.CancelTransferAsync(NameAmSamples.DomainContext(), CancellationToken.None);
+        var autoRenew = await harness.Plugin.SetAutoRenewAsync(NameAmSamples.Flag(true), Ct);
+        var cancel = await harness.Plugin.CancelTransferAsync(NameAmSamples.DomainContext(), Ct);
 
         autoRenew.Outcome.Should().Be(PanelOperationOutcome.NotSupported);
         cancel.Outcome.Should().Be(PanelOperationOutcome.NotSupported);
@@ -175,8 +215,8 @@ public sealed class NameAmDomainTests
     }
 
     /// <summary>
-    /// The authorization code is read from the domain, a domain with no code is refused, and an unknown domain is not
-    /// found.
+    /// The authorization code is read from the domain, a domain with no code is refused,
+    /// and an unknown domain is not found.
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
@@ -186,11 +226,10 @@ public sealed class NameAmDomainTests
         var domain = harness.Server.Find(NameAmSamples.DomainName)!;
         domain.TransferCode = "stub-epp-2";
 
-        var found = await harness.Plugin.GetEppCodeAsync(NameAmSamples.DomainContext(), CancellationToken.None);
+        var found = await harness.Plugin.GetEppCodeAsync(NameAmSamples.DomainContext(), Ct);
         domain.TransferCode = null;
-        var none = await harness.Plugin.GetEppCodeAsync(NameAmSamples.DomainContext(), CancellationToken.None);
-        var unknown = await harness.Plugin.GetEppCodeAsync(NameAmSamples.DomainContext("ghost.am"),
-            CancellationToken.None);
+        var none = await harness.Plugin.GetEppCodeAsync(NameAmSamples.DomainContext(), Ct);
+        var unknown = await harness.Plugin.GetEppCodeAsync(NameAmSamples.DomainContext("ghost.am"), Ct);
 
         found.Value!.Code.Should().Be("stub-epp-2");
         none.Reason.Should().Be(RegistrarRefusalReason.Other);
@@ -216,7 +255,7 @@ public sealed class NameAmDomainTests
             ["country"] = "AM",
         };
 
-        var result = await harness.Plugin.GetContactAsync(NameAmSamples.DomainContext(), CancellationToken.None);
+        var result = await harness.Plugin.GetContactAsync(NameAmSamples.DomainContext(), Ct);
 
         result.Value!.FirstName.Should().Be("Ani");
         result.Value.Organization.Should().BeNull();
@@ -232,9 +271,8 @@ public sealed class NameAmDomainTests
     {
         var harness = HarnessWithDomain();
 
-        var noContact = await harness.Plugin.GetContactAsync(NameAmSamples.DomainContext(), CancellationToken.None);
-        var unknown = await harness.Plugin.GetContactAsync(NameAmSamples.DomainContext("ghost.am"),
-            CancellationToken.None);
+        var noContact = await harness.Plugin.GetContactAsync(NameAmSamples.DomainContext(), Ct);
+        var unknown = await harness.Plugin.GetContactAsync(NameAmSamples.DomainContext("ghost.am"), Ct);
 
         noContact.Outcome.Should().Be(PanelOperationOutcome.NotFound);
         unknown.Outcome.Should().Be(PanelOperationOutcome.NotFound);
@@ -247,38 +285,30 @@ public sealed class NameAmDomainTests
     {
         var harness = HarnessWithDomain();
 
-        await harness.Plugin.SetContactAsync(
-            new RegistrarContactContext(NameAmSamples.Connection(), NameAmSamples.Domain, NameAmSamples.Contact),
-                CancellationToken.None);
+        await harness.Plugin.SetContactAsync(ContactChange(NameAmSamples.Contact), Ct);
 
         var body = Change(harness).Json!;
-        foreach (var role in new[] { "registrantContacts", "administrativeContacts", "technicalContacts",
-            "billingContacts" })
+        foreach (var role in ContactRoles)
         {
             ((string)body[role]!["email"]!).Should().Be(NameAmSamples.ContactEmail);
         }
     }
 
     /// <summary>
-    /// An incomplete contact is refused as invalid without a request, and Name.am turning a contact down gives the same
-    /// reason.
+    /// An incomplete contact is refused as invalid without a request,
+    /// and Name.am turning a contact down gives the same reason.
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
     public async Task SetContact_RefusesAnIncompleteContactAndADeclinedOne()
     {
         var incomplete = HarnessWithDomain();
-        var incompleteResult = await incomplete.Plugin.SetContactAsync(
-            new RegistrarContactContext(NameAmSamples.Connection(), NameAmSamples.Domain,
-                NameAmSamples.Contact with { Email = string.Empty }),
-            CancellationToken.None);
+        var noEmail = NameAmSamples.Contact with { Email = string.Empty };
+        var incompleteResult = await incomplete.Plugin.SetContactAsync(ContactChange(noEmail), Ct);
 
         var declined = HarnessWithDomain();
-        declined.Server.Script(HttpMethod.Put, "/client/domains/example.am",
-            StubReply.Json(HttpStatusCode.UnprocessableEntity, "{}"));
-        var declinedResult = await declined.Plugin.SetContactAsync(
-            new RegistrarContactContext(NameAmSamples.Connection(), NameAmSamples.Domain, NameAmSamples.Contact),
-                CancellationToken.None);
+        declined.Server.Script(HttpMethod.Put, DomainPath, StubReply.Json(HttpStatusCode.UnprocessableEntity, "{}"));
+        var declinedResult = await declined.Plugin.SetContactAsync(ContactChange(NameAmSamples.Contact), Ct);
 
         incompleteResult.Reason.Should().Be(RegistrarRefusalReason.ContactInvalid);
         incomplete.Server.Requests.Should().BeEmpty();
@@ -294,12 +324,12 @@ public sealed class NameAmDomainTests
     {
         var harness = HarnessWithDomain();
         var domain = harness.Server.Find(NameAmSamples.DomainName)!;
-        domain.Contact = new JsonObject { ["firstName"] = "Ani", ["lastName"] = "Hakobyan" };
-        var context = new RegistrarWhoisContext(NameAmSamples.Connection(), NameAmSamples.DomainName);
+        var contact = new JsonObject { ["firstName"] = "Ani", ["lastName"] = "Hakobyan" };
+        domain.Contact = contact;
 
-        var person = await harness.Plugin.GetWhoisAsync(context, CancellationToken.None);
-        domain.Contact!["organization"] = "Example LLC";
-        var organisation = await harness.Plugin.GetWhoisAsync(context, CancellationToken.None);
+        var person = await harness.Plugin.GetWhoisAsync(Whois(NameAmSamples.DomainName), Ct);
+        contact["organization"] = "Example LLC";
+        var organisation = await harness.Plugin.GetWhoisAsync(Whois(NameAmSamples.DomainName), Ct);
 
         person.Value!.Registrant.Should().Be("Ani Hakobyan");
         person.Value.Registrar.Should().Be("Name.am");
@@ -308,22 +338,28 @@ public sealed class NameAmDomainTests
         organisation.Value!.Registrant.Should().Be("Example LLC");
     }
 
-    /// <summary>
-    /// A WHOIS answer is not made up: a domain without dates throws, and a name the account does not hold is not found.
-    /// </summary>
+    /// <summary>A WHOIS answer is not made up: a domain without dates throws.</summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
-    public async Task GetWhois_WithoutDates_Throws_AndAnUnknownNameIsNotFound()
+    public async Task GetWhois_WithoutDates_Throws()
     {
         var harness = HarnessWithDomain();
         harness.Server.Find(NameAmSamples.DomainName)!.Expiration = null;
 
-        var act = () => harness.Plugin.GetWhoisAsync(new RegistrarWhoisContext(NameAmSamples.Connection(),
-            NameAmSamples.DomainName), CancellationToken.None);
-        var unknown = await harness.Plugin.GetWhoisAsync(new RegistrarWhoisContext(NameAmSamples.Connection(),
-            "ghost.am"), CancellationToken.None);
+        var act = () => harness.Plugin.GetWhoisAsync(Whois(NameAmSamples.DomainName), Ct);
 
-        await act.Should().ThrowAsync<InvalidOperationException>();
-        unknown.Outcome.Should().Be(PanelOperationOutcome.NotFound);
+        await act.Should().ThrowExactlyAsync<InvalidOperationException>();
+    }
+
+    /// <summary>A name the account does not hold is not found.</summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task GetWhois_OfAnUnknownName_IsNotFound()
+    {
+        var harness = HarnessWithDomain();
+
+        var result = await harness.Plugin.GetWhoisAsync(Whois("ghost.am"), Ct);
+
+        result.Outcome.Should().Be(PanelOperationOutcome.NotFound);
     }
 }

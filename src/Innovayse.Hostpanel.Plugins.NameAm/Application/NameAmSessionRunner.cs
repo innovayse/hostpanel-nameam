@@ -69,7 +69,8 @@ internal sealed class NameAmSessionRunner
     /// <param name="registrar">The account to test.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The outcome of the test; Name.am states no version and no count, so the result has neither.</returns>
-    public async Task<PanelConnectionTestResult> TestConnectionAsync(RegistrarConnection registrar,
+    public async Task<PanelConnectionTestResult> TestConnectionAsync(
+        RegistrarConnection registrar,
         CancellationToken ct)
     {
         var connection = Connect(registrar);
@@ -100,8 +101,8 @@ internal sealed class NameAmSessionRunner
     /// <summary>Builds the connection from the account of the host.</summary>
     /// <param name="registrar">The account the host sent.</param>
     /// <returns>
-    /// The connection, or <see langword="null"/> when the account is not complete or its address is not an https
-    /// address.
+    /// The connection, or <see langword="null"/> when the account
+    /// is not complete or its address is not an https address.
     /// </returns>
     private static NameAmConnection? Connect(RegistrarConnection registrar)
     {

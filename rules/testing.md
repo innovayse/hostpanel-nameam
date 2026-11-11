@@ -12,13 +12,15 @@ Tests come with the code, in the same change.
 | `Application/` | the registrar operations, the connection test and the SDK contract checks, against the real Infrastructure code and a stand-in Name.am |
 | `Infrastructure/` | the readers of the registrar's replies and the wire spelling of its API |
 | `Architecture/` | the layer rule, below |
-| `Fixtures/` | the stand-in Name.am, the transport, the harness and the invented samples, documented like any other code |
+| `Fixtures/` | the stand-in Name.am, the transport, the harness, the capturing logger and the invented samples, documented like any other code |
+| `Support/` | `PluginFiles`: the one place the tests read repository files, such as the root, the manifest, the changelog, images and the WebP header |
 
 `PluginManifestTests`, `PluginListingTests`, `ReleaseMetadataTests` and `OwnershipTests` stay at the root of the test project.
 
 ## No network, no host, no mocks of our own code
 
 - Name.am is replaced by an in-process HTTP handler behind the SDK's `IPanelTransport`. It keeps the domains of an invented account, so a repeat meets the state the first call left. A test never calls the real registrar and never needs real credentials.
+- One assertion style: FluentAssertions in every test, never `Assert.*`. A test that expects an exception names its exact type (`ThrowExactlyAsync<T>`), never `Exception`.
 - Do not mock our own types. Use the real plugin and the real client with a fake for the outside edge (the HTTP transport).
 - Fixtures contain invented servers, users and keys that cannot work anywhere.
 

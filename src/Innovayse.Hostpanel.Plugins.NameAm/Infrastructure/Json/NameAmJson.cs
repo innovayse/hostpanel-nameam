@@ -47,8 +47,8 @@ internal static class NameAmJson
     }
 
     /// <summary>
-    /// Reads one string member of an object, treating an absent or non-string member as absent so a partly filled
-    /// answer still maps.
+    /// Reads one string member of an object, treating an absent or
+    /// non-string member as absent so a partly filled answer still maps.
     /// </summary>
     /// <param name="element">The element to read from.</param>
     /// <param name="name">The member name.</param>

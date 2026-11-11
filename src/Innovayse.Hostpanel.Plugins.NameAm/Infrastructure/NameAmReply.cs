@@ -21,8 +21,8 @@ internal sealed record NameAmReply(HttpStatusCode Status, string Body)
         && Status != HttpStatusCode.TooManyRequests;
 
     /// <summary>
-    /// Throws unless the status is a success, with a fixed phrase that holds the status number and nothing Name.am
-    /// said.
+    /// Throws unless the status is a success, with a fixed phrase
+    /// that holds the status number and nothing Name.am said.
     /// </summary>
     /// <exception cref="HttpRequestException">The status is not a success.</exception>
     public void EnsureSuccess()

@@ -14,8 +14,8 @@ public interface INameAmSession
     /// <param name="domain">The name.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>
-    /// <see langword="true"/> when Name.am says the name is available; <see langword="false"/> when it is taken or not
-    /// offered.
+    /// <see langword="true"/> when Name.am says the name is available;
+    /// <see langword="false"/> when it is taken or not offered.
     /// </returns>
     /// <exception cref="HttpRequestException">The request failed or Name.am answered an error status.</exception>
     /// <exception cref="InvalidOperationException">The answer was not the API of Name.am.</exception>

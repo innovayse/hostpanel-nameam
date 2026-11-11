@@ -16,13 +16,13 @@ namespace Innovayse.Hostpanel.Plugins.NameAm.Application;
 /// configuration and its transport.
 /// </summary>
 /// <remarks>
-/// The plugin keeps no state between calls. The account arrives with each call, and each operation signs in to Name.am
-/// for itself. A refusal, a domain the account does not hold and an operation Name.am does not have are outcomes; the
-/// plugin throws only when it does not know what happened. Name.am has no e-mail forwarding and no switch for DNS
-/// management or automatic renewal, so the plugin does not implement <see cref="IRegistrarEmailForwardingPlugin"/> or
-/// <see cref="IRegistrarDnsManagementPlugin"/> and answers not supported for automatic renewal and for cancelling a
-/// transfer. A secret, a contact detail and the text of Name.am never reach a result, a log line or an exception
-/// message.
+/// The plugin keeps no state between calls. The account arrives with each call, and each operation signs
+/// in to Name.am for itself. A refusal, a domain the account does not hold and an operation Name.am does
+/// not have are outcomes; the plugin throws only when it does not know what happened. Name.am has no
+/// e-mail forwarding and no switch for DNS management or automatic renewal, so the plugin does not
+/// implement <see cref="IRegistrarEmailForwardingPlugin"/> or <see cref="IRegistrarDnsManagementPlugin"/>
+/// and answers not supported for automatic renewal and for cancelling a transfer. A secret, a contact
+/// detail and the text of Name.am never reach a result, a log line or an exception message.
 /// </remarks>
 public sealed class NameAmRegistrarPlugin : RegistrarProviderBase, IRegistrarOperationsPlugin, IRegistrarWhoisPlugin
 {
@@ -45,7 +45,9 @@ public sealed class NameAmRegistrarPlugin : RegistrarProviderBase, IRegistrarOpe
     /// <param name="configuration">Composed configuration carrying the plugin settings.</param>
     /// <param name="logger">Structured logger, also used by the Name.am client.</param>
     /// <param name="transport">The host's transport, the only way the plugin reaches Name.am.</param>
-    public NameAmRegistrarPlugin(IConfiguration configuration, ILogger<NameAmRegistrarPlugin> logger,
+    public NameAmRegistrarPlugin(
+        IConfiguration configuration,
+        ILogger<NameAmRegistrarPlugin> logger,
         IPanelTransport transport)
         : base(PluginId, configuration, logger)
     {
@@ -64,36 +66,41 @@ public sealed class NameAmRegistrarPlugin : RegistrarProviderBase, IRegistrarOpe
     }
 
     /// <inheritdoc/>
-    public Task<ValueResult<RegistrarOrder, RegistrarRefusalReason>> RegisterAsync(RegistrarRegisterContext context,
+    public Task<ValueResult<RegistrarOrder, RegistrarRefusalReason>> RegisterAsync(
+        RegistrarRegisterContext context,
         CancellationToken ct)
     {
         return _orders.RegisterAsync(context, ct);
     }
 
     /// <inheritdoc/>
-    public Task<ValueResult<RegistrarOrder, RegistrarRefusalReason>> TransferAsync(RegistrarTransferContext context,
+    public Task<ValueResult<RegistrarOrder, RegistrarRefusalReason>> TransferAsync(
+        RegistrarTransferContext context,
         CancellationToken ct)
     {
         return _orders.TransferAsync(context, ct);
     }
 
     /// <inheritdoc/>
-    public Task<ValueResult<RegistrarOrder, RegistrarRefusalReason>> RenewAsync(RegistrarRenewContext context,
+    public Task<ValueResult<RegistrarOrder, RegistrarRefusalReason>> RenewAsync(
+        RegistrarRenewContext context,
         CancellationToken ct)
     {
         return _orders.RenewAsync(context, ct);
     }
 
     /// <inheritdoc/>
-    public Task<ValueResult<RegistrarOrder,
-        RegistrarRefusalReason>> CheckDomainActiveAsync(RegistrarDomainContext context, CancellationToken ct)
+    public Task<ValueResult<RegistrarOrder, RegistrarRefusalReason>> CheckDomainActiveAsync(
+        RegistrarDomainContext context,
+        CancellationToken ct)
     {
         return _orders.CheckDomainActiveAsync(context, ct);
     }
 
     /// <inheritdoc/>
     /// <remarks>Name.am has no call to cancel a transfer; the registrar's support does it.</remarks>
-    public Task<OperationResult<RegistrarRefusalReason>> CancelTransferAsync(RegistrarDomainContext context,
+    public Task<OperationResult<RegistrarRefusalReason>> CancelTransferAsync(
+        RegistrarDomainContext context,
         CancellationToken ct)
     {
         return Task.FromResult(OperationResult<RegistrarRefusalReason>.NotSupported());
@@ -101,21 +108,24 @@ public sealed class NameAmRegistrarPlugin : RegistrarProviderBase, IRegistrarOpe
 
     /// <inheritdoc/>
     /// <remarks>Unlocks the domain, which is what Name.am requires before another registrar may take it over.</remarks>
-    public Task<OperationResult<RegistrarRefusalReason>> InitiateOutgoingTransferAsync(RegistrarDomainContext context,
+    public Task<OperationResult<RegistrarRefusalReason>> InitiateOutgoingTransferAsync(
+        RegistrarDomainContext context,
         CancellationToken ct)
     {
         return _domains.InitiateOutgoingTransferAsync(context, ct);
     }
 
     /// <inheritdoc/>
-    public Task<ValueResult<RegistrarEppCode, RegistrarRefusalReason>> GetEppCodeAsync(RegistrarDomainContext context,
+    public Task<ValueResult<RegistrarEppCode, RegistrarRefusalReason>> GetEppCodeAsync(
+        RegistrarDomainContext context,
         CancellationToken ct)
     {
         return _domains.GetEppCodeAsync(context, ct);
     }
 
     /// <inheritdoc/>
-    public Task<OperationResult<RegistrarRefusalReason>> SetNameserversAsync(RegistrarNameserversContext context,
+    public Task<OperationResult<RegistrarRefusalReason>> SetNameserversAsync(
+        RegistrarNameserversContext context,
         CancellationToken ct)
     {
         return _domains.SetNameserversAsync(context, ct);
@@ -123,35 +133,40 @@ public sealed class NameAmRegistrarPlugin : RegistrarProviderBase, IRegistrarOpe
 
     /// <inheritdoc/>
     /// <remarks>Name.am renews on its own terms and has no call for the switch.</remarks>
-    public Task<OperationResult<RegistrarRefusalReason>> SetAutoRenewAsync(RegistrarFlagContext context,
+    public Task<OperationResult<RegistrarRefusalReason>> SetAutoRenewAsync(
+        RegistrarFlagContext context,
         CancellationToken ct)
     {
         return Task.FromResult(OperationResult<RegistrarRefusalReason>.NotSupported());
     }
 
     /// <inheritdoc/>
-    public Task<OperationResult<RegistrarRefusalReason>> SetWhoisPrivacyAsync(RegistrarFlagContext context,
+    public Task<OperationResult<RegistrarRefusalReason>> SetWhoisPrivacyAsync(
+        RegistrarFlagContext context,
         CancellationToken ct)
     {
         return _domains.SetWhoisPrivacyAsync(context, ct);
     }
 
     /// <inheritdoc/>
-    public Task<OperationResult<RegistrarRefusalReason>> SetRegistrarLockAsync(RegistrarFlagContext context,
+    public Task<OperationResult<RegistrarRefusalReason>> SetRegistrarLockAsync(
+        RegistrarFlagContext context,
         CancellationToken ct)
     {
         return _domains.SetRegistrarLockAsync(context, ct);
     }
 
     /// <inheritdoc/>
-    public Task<ValueResult<RegistrarContact, RegistrarRefusalReason>> GetContactAsync(RegistrarDomainContext context,
+    public Task<ValueResult<RegistrarContact, RegistrarRefusalReason>> GetContactAsync(
+        RegistrarDomainContext context,
         CancellationToken ct)
     {
         return _domains.GetContactAsync(context, ct);
     }
 
     /// <inheritdoc/>
-    public Task<OperationResult<RegistrarRefusalReason>> SetContactAsync(RegistrarContactContext context,
+    public Task<OperationResult<RegistrarRefusalReason>> SetContactAsync(
+        RegistrarContactContext context,
         CancellationToken ct)
     {
         return _domains.SetContactAsync(context, ct);
@@ -166,21 +181,24 @@ public sealed class NameAmRegistrarPlugin : RegistrarProviderBase, IRegistrarOpe
     }
 
     /// <inheritdoc/>
-    public Task<OperationResult<RegistrarRefusalReason>> AddDnsRecordAsync(RegistrarDnsRecordContext context,
+    public Task<OperationResult<RegistrarRefusalReason>> AddDnsRecordAsync(
+        RegistrarDnsRecordContext context,
         CancellationToken ct)
     {
         return _zones.AddDnsRecordAsync(context, ct);
     }
 
     /// <inheritdoc/>
-    public Task<OperationResult<RegistrarRefusalReason>> UpdateDnsRecordAsync(RegistrarDnsRecordUpdateContext context,
+    public Task<OperationResult<RegistrarRefusalReason>> UpdateDnsRecordAsync(
+        RegistrarDnsRecordUpdateContext context,
         CancellationToken ct)
     {
         return _zones.UpdateDnsRecordAsync(context, ct);
     }
 
     /// <inheritdoc/>
-    public Task<OperationResult<RegistrarRefusalReason>> DeleteDnsRecordAsync(RegistrarDnsRecordRemovalContext context,
+    public Task<OperationResult<RegistrarRefusalReason>> DeleteDnsRecordAsync(
+        RegistrarDnsRecordRemovalContext context,
         CancellationToken ct)
     {
         return _zones.DeleteDnsRecordAsync(context, ct);
@@ -195,14 +213,16 @@ public sealed class NameAmRegistrarPlugin : RegistrarProviderBase, IRegistrarOpe
     }
 
     /// <inheritdoc/>
-    public Task<PanelConnectionTestResult> TestConnectionAsync(RegistrarTestConnectionContext context,
+    public Task<PanelConnectionTestResult> TestConnectionAsync(
+        RegistrarTestConnectionContext context,
         CancellationToken ct)
     {
         return _runner.TestConnectionAsync(context.Connection, ct);
     }
 
     /// <inheritdoc/>
-    public Task<ValueResult<RegistrarWhois, RegistrarRefusalReason>> GetWhoisAsync(RegistrarWhoisContext context,
+    public Task<ValueResult<RegistrarWhois, RegistrarRefusalReason>> GetWhoisAsync(
+        RegistrarWhoisContext context,
         CancellationToken ct)
     {
         return _domains.GetWhoisAsync(context, ct);

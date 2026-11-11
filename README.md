@@ -60,8 +60,8 @@ The host fills `RegistrarConnection` from these settings: `email` is the account
 - **No state between calls.** Each operation signs in once and uses the token for its own requests only. The host provider kept one token for the whole process.
 - **Outcomes, not exceptions.** A refusal, a domain the account does not hold and an operation Name.am does not have are outcomes. The plugin throws only when it does not know what happened: a server error, a timeout, a request that cannot be sent, or an answer that is not the API of Name.am. The host then retries, which is safe because of the next point.
 - **A retry never buys twice.** Register and transfer ask the domain list first, and again after a refusal other than funds or rights, so a lost answer is not a second purchase. A renewal compares the listed expiry with the one the host held.
-- **No guessing.** A purchase counts as bought only when the answer lists the item. A list that is not in the documented shape is never read as "no such domain". A price that cannot be read, or that Name.am states twice with different values, is left out. Dates that cannot be read are absent, not invented. Prices are read exactly and never rounded.
-- **Secrets and personal data.** The password, the token, the authorization code and the contact never appear in a log line, a result, a `ToString`, an exception message or an address. Logs carry the name of the call and the status number only; the text of Name.am is matched and dropped, and domain names are not logged.
+- **No guessing.** A purchase counts as bought only when the answer lists the item; an error object in a 200 answer is declined as `Other` without its text being read. A list that is not in the documented shape is never read as "no such domain". A price that cannot be read, or that Name.am states twice with different values, is left out. Dates that cannot be read are absent, not invented. Prices are read exactly and never rounded.
+- **Secrets and personal data.** The password, the token, the authorization code and the contact never appear in a log line, a result, a `ToString`, an exception message or an address. Logs carry the name of the call and the status number only, and domain names are not logged. The text Name.am sends is never read to classify an answer, and never returned or logged.
 
 ### DNS
 
@@ -72,7 +72,7 @@ The zone is read from the `records` of the domain list and written back with `ac
 These are the behaviour changes of the move. The same list is in `CHANGELOG.md`.
 
 1. **Account and address.** The settings come with every call. The `NameAm` configuration section, its startup validation and the process wide token store are gone. Plain `http` addresses and addresses with embedded login are refused.
-2. **Refusals are reasons, not error codes.** An account that is not configured or is rejected is `AccessDenied` (the host returned `REGISTRAR_NOT_CONFIGURED`, answered a read with nothing, and threw for the availability check). Insufficient funds, a name that cannot be bought and an unknown cause are `InsufficientFunds`, `DomainUnavailable` (`TransferNotAllowed` for a transfer) and `Other`. A rejected right (401, 403) is `AccessDenied`.
+2. **Refusals are reasons, not error codes.** An account that is not configured or is rejected is `AccessDenied` (the host returned `REGISTRAR_NOT_CONFIGURED`, answered a read with nothing, and threw for the availability check). Only the HTTP status tells the other causes apart: 402 is `InsufficientFunds`, 409 is `DomainUnavailable` (`TransferNotAllowed` for a transfer), 401 and 403 are `AccessDenied`, and any other 4xx is `Other`. The host also read the wording of an error object that Name.am sends with status 200, to tell "insufficient balance" and "name taken" from other refusals. The plugin does not read that text, so those two cases are now `Other`: the distinction is lost on purpose, because the wording is not a contract.
 3. **Unknown outcomes throw.** A server error, a timeout, a status 408 or 429, a body that is not JSON, and a purchase answer that lists nothing used to become a failed result (`REGISTRAR_ORDER_UPSTREAM_FAILED`); they now throw, so the host retries instead of refusing an order that may have been placed. A 408 or 429 from Name.am is no longer counted as a refusal.
 4. **No retry layer.** The resilience profile of the host (retried GET and PUT, its own timeouts) is gone. The transport of the host has no retry rule and owns the timeouts.
 5. **Register.** The domain list is read before the purchase, not only after a refusal. A new registration answers no expiry (the host computed now plus the years from its clock). All nameservers are sent (the host sent the first two). A term below one year is refused. A name without a suffix is `TldNotSupported`. The WHOIS privacy and automatic renewal flags of the order are still not sent with the order, as before.
@@ -94,28 +94,8 @@ These are the behaviour changes of the move. The same list is in `CHANGELOG.md`.
 
 ## Removing the built in provider from the host
 
-The host removal is a separate change in the Hostpanel repository and it deletes the provider completely. These are the places that name Name.am today:
-
-- **Backend, delete**
-  - `backend/src/Innovayse.Hostpanel.Infrastructure/Integrations/NameAm/` (all 13 files: `NameAmClient`, `NameAmRegistrarProvider`, `NameAmTokenStore`, `NameAmConnectionProbe`, the eight `NameAm*Wire` records and `Settings/NameAmOptions`).
-  - `backend/tests/Innovayse.Hostpanel.Integration.Tests/Adapters/Integrations/NameAm/NameAmRegistrarProviderTests.cs`.
-- **Backend, edit**
-  - `Infrastructure/DependencyInjection.cs`: the two `using` lines (22, 23), the registrations at lines 743 to 770 (`IRegistrarProvider`, `NameAmRegistrarProvider`, `NameAmConnectionProbe`, the `NameAmTokenStore` singleton, the `NameAmClient` typed client with `AddNameAmResilience()`, and the `NameAmOptions` binding with its startup check).
-  - `Infrastructure/Registrar/RegistrarProviderFactory.cs`: the `using`, the `_nameAm` field, the constructor parameter and the `RegistrarModule.NameAm` arm.
-  - `Infrastructure/Resilience/Extensions/HttpClientResilienceExtensions.cs`: `NameAmRepeatablePostPaths`, `AddNameAmResilience`, `IsNameAmRepeatable`.
-  - `Infrastructure/Resilience/Settings/HttpResilienceOptions.cs`: the `NameAm` profile (line 291) and its entry in the profile list (line 425); `HttpBackstopTimeouts.cs`: the Name.am mention in the registrar timeout summary.
-  - `Domain/Domains/Enums/RegistrarModule.cs`: the value `NameAm = 0` (stored in `TldConfig` rows: they need a mapping to the plugin before the value goes).
-  - `Domain/Settings/IntegrationSlugs.cs`: `NameAm = "nameam"`.
-  - `Application/Admin/Integrations/Common/IntegrationCatalogue.cs`: the `IntegrationSlugs.NameAm` entry (its fields `email`, `password`, `api_url`, `test_mode` and the secret list `email`, `password`).
-  - `Application/Domains/Registrar/RegistrarProviderResolver.cs`: `DefaultModule = RegistrarModule.NameAm`.
-  - `Infrastructure/Demo/DemoCatalogueSeeder.cs` (line 304) and `Infrastructure/Persistence/DevDataSeeder.cs` (lines 817 to 822, the registrar name `"Name.am"`).
-  - The comment at line 469 of the other built in registrar provider under `Infrastructure/Integrations/`, which points at the Name.am contact method.
-  - Settings stored under `integration:nameam:*` keep their keys: the plugin id is `nameam` and the keys are unchanged.
-- **Backend tests, edit** (every `RegistrarModule.NameAm`, `"nameam"` or `"Name.am"` fixture): `Domain.Tests/Domains/RegisteredDomainTests.cs`, `TldConfigTests.cs`, `Settings/SecretSettingKeysTests.cs`; `Integration.Tests/Admin/Integrations/SaveIntegrationConfigTests.cs`, `TestIntegrationConnectionTests.cs`; `Billing/ProcessRenewalsCronTests.cs`, `RaiseClientRenewalInvoicesTests.cs`; `Domains/CreateTldConfigTests.cs`, `GetTldPricingTests.cs`, `GetTldRenewPriceTests.cs`, `ImportTldPricingTests.cs`, `RegistrarRoutingTests.cs`, `RenewMyDomainTests.cs`, `SyncTldCostPricesNowTests.cs`, `SyncTldCostPricesTests.cs`, `UpdateTldConfigTests.cs`; `Fixtures/DefaultRegistrarProviderFactory.cs`, `Fixtures/DomainsTestSeeds.cs`; `Orders/FulfillPaidOrderTests.cs`, `PlaceOrderTests.cs`.
-- **Admin, delete**: `admin/public/integrations/nameam.svg`.
-- **Admin, edit**: `admin/src/types/integration.ts` (`Nameam`), `types/integrationmeta.ts` (the `nameam` entry, lines 66 to 76), `types/registrarmodule.ts` (`NameAm`), `views/TldConfigFormView.vue` (lines 65, 91), `views/TldConfigsView.vue` (lines 94, 101, 114), the `nameam` block and `nameAm` label in `locales/{en,ru,hy}/integrationMeta.json` and `settings.json`, and the tests `tests/stores/tldConfigs.test.ts`, `tests/views/TldConfigFormView.test.ts`, `tests/views/TldConfigsView.test.ts`.
-- **Docs**: `README.md` lines 85, 103 and 112 (the registrars list), the Name.am lines in `CHANGELOG.md` history stay as history, and `rules/project.md` where it names the built in provider.
-- **Not removable yet**: the seeders and the default registrar module assume Name.am is available, so the removal needs the host to select a registrar plugin by id first.
+The host drops its own Name.am provider in a separate change in the Hostpanel repository. What that change deletes
+and edits is listed in [docs/host-removal.md](docs/host-removal.md).
 
 ## Brand assets
 
@@ -124,7 +104,8 @@ The Name.am name and logo belong to their owner and are used here only to identi
 ## Security
 
 - The password, the token, the authorization code and the contact are never written to a log, a result, an exception message, a `ToString` or an address.
-- The text of Name.am is matched to find a cause and then dropped.
+- The text of Name.am is never read to decide an outcome, and never returned or logged. Only the HTTP status (402, 409, 401, 403) and the shape of an answer decide.
+- A request that fails before any answer raises the exception of the host transport. That exception can carry the address that was called, which names the API host and a domain. The plugin never logs it and never copies its text into a result, and the host should treat it as sensitive too.
 - The password is sent only to an `https` address without embedded login, and only in the body of the sign in.
 - Report vulnerabilities privately to Innovayse; do not open a public issue with credentials in it.
 
@@ -148,6 +129,7 @@ screenshots/nameam-cover.webp                  the cover image the marketplace s
 design/                                        the editable SVG sources of the cover and the screenshots (not packaged)
 scripts/package.sh                             stages the folder that is signed and zipped
 rules/                                         the house rules, read them before a change
+docs/                                          notes for the maintainers, such as the host removal list
 .github/workflows/                             ci.yml and release.yml
 ```
 
@@ -163,4 +145,4 @@ The signing tool is checked out from the public Hostpanel repository at the comm
 
 ## Licence
 
-GNU Affero General Public License v3.0 or later, the same as Hostpanel. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+GNU Affero General Public License v3.0 (`AGPL-3.0`), the same licence as Hostpanel. See [LICENSE](LICENSE) and [NOTICE](NOTICE).

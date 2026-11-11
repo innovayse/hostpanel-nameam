@@ -12,13 +12,14 @@ internal static class NameAmOutcomes
     /// <summary>Picks the reason for a purchase that was not accepted.</summary>
     /// <param name="outcome">How Name.am answered.</param>
     /// <param name="unavailable">
-    /// The reason for a name that cannot be bought: unavailable for a registration or a renewal, not allowed for a
-    /// transfer.
+    /// The reason for a name that cannot be bought: unavailable for
+    /// a registration or a renewal, not allowed for a transfer.
     /// </param>
     /// <returns>
     /// The reason; a refusal Name.am gave no recognised cause for is <see cref="RegistrarRefusalReason.Other"/>.
     /// </returns>
-    public static RegistrarRefusalReason ReasonForPurchase(NameAmWriteOutcome outcome,
+    public static RegistrarRefusalReason ReasonForPurchase(
+        NameAmWriteOutcome outcome,
         RegistrarRefusalReason unavailable)
     {
         return outcome switch

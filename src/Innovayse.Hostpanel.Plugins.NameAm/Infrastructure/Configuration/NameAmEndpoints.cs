@@ -42,8 +42,8 @@ internal static class NameAmEndpoints
     }
 
     /// <summary>
-    /// Builds the absolute address of a request. In test mode every request, the sign in included, carries the test
-    /// parameter.
+    /// Builds the absolute address of a request. In test mode every
+    /// request, the sign in included, carries the test parameter.
     /// </summary>
     /// <param name="connection">The account and the address of the API.</param>
     /// <param name="pathAndQuery">The path, with its query when it has one.</param>

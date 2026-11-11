@@ -19,9 +19,9 @@ public sealed record NameAmConnection(string Email, string Password, string ApiU
     public const string DefaultApiUrl = "https://api.name.am";
 
     /// <summary>
-    /// Builds the connection from what the administrator saved. The result is <see langword="null"/> when the account
-    /// is not complete or the address is not one a password may be sent to, so nothing is ever sent for such a
-    /// connection.
+    /// Builds the connection from what the administrator saved. The result is
+    /// <see langword="null"/> when the account is not complete or the address is not
+    /// one a password may be sent to, so nothing is ever sent for such a connection.
     /// </summary>
     /// <param name="email">The saved account e-mail, or <see langword="null"/>.</param>
     /// <param name="password">The saved account password, or <see langword="null"/>.</param>

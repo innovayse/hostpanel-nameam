@@ -11,8 +11,12 @@ public sealed class NameAmConnectionTests
     {
         var connection = NameAmConnection.Create(" reseller@example.test ", " secret ", null, true);
 
-        connection.Should().Be(new NameAmConnection("reseller@example.test", "secret", NameAmConnection.DefaultApiUrl,
-            true));
+        var expected = new NameAmConnection(
+            "reseller@example.test",
+            "secret",
+            NameAmConnection.DefaultApiUrl,
+            true);
+        connection.Should().Be(expected);
     }
 
     /// <summary>A saved https address is kept without its trailing slash.</summary>

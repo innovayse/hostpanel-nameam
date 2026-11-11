@@ -42,15 +42,16 @@ public sealed class NameAmWriteReaderTests
     }
 
     /// <summary>
-    /// A list of purchased items is accepted, and an error object is read for its wording, nested or not.
+    /// A list of purchased items is accepted. An error object is declined whatever it says: only its presence is read,
+    /// never its words, so no wording changes the outcome.
     /// </summary>
     /// <param name="body">The body.</param>
     /// <param name="expected">The expected outcome.</param>
     [Theory]
     [InlineData("""[{"domain":"example.am"}]""", NameAmWriteOutcome.Accepted)]
-    [InlineData("""{"message":"The name is not available"}""", NameAmWriteOutcome.DomainUnavailable)]
-    [InlineData("""{"error":"Domain already registered"}""", NameAmWriteOutcome.DomainUnavailable)]
-    [InlineData("""{"error":{"message":"Insufficient balance"}}""", NameAmWriteOutcome.InsufficientFunds)]
+    [InlineData("""{"message":"The name is not available"}""", NameAmWriteOutcome.Declined)]
+    [InlineData("""{"error":"Domain already registered"}""", NameAmWriteOutcome.Declined)]
+    [InlineData("""{"error":{"message":"Insufficient balance"}}""", NameAmWriteOutcome.Declined)]
     [InlineData("""{"message":"Something else"}""", NameAmWriteOutcome.Declined)]
     public void ReadPurchase_ReadsTheBody(string body, NameAmWriteOutcome expected)
     {

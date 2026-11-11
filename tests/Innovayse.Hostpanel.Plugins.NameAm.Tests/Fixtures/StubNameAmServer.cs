@@ -76,14 +76,15 @@ public sealed class StubNameAmServer : HttpMessageHandler
     }
 
     /// <inheritdoc/>
-    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,
+    protected override async Task<HttpResponseMessage> SendAsync(
+        HttpRequestMessage request,
         CancellationToken cancellationToken)
     {
         var body = request.Content is null ? string.Empty : await request.Content.ReadAsStringAsync(cancellationToken);
         var uri = request.RequestUri ?? throw new InvalidOperationException("The request has no address.");
         var method = request.Method.Method;
-        _requests.Add(new RecordedRequest(method, uri.AbsoluteUri, uri.AbsolutePath, uri.Query, body,
-            request.Headers.Authorization?.ToString()));
+        var authorization = request.Headers.Authorization?.ToString();
+        _requests.Add(new RecordedRequest(method, uri.AbsoluteUri, uri.AbsolutePath, uri.Query, body, authorization));
 
         if (_scripts.TryGetValue(Key(method, uri.AbsolutePath), out var queue))
         {
@@ -218,10 +219,14 @@ public sealed class StubNameAmServer : HttpMessageHandler
             docs.Add(domain.ToListEntry());
         }
 
-        return Json(
-            HttpStatusCode.OK,
-            new JsonObject { ["docs"] = docs, ["page"] = page, ["totalPages"] = pages,
-                ["hasNextPage"] = page < pages });
+        var answer = new JsonObject
+        {
+            ["docs"] = docs,
+            ["page"] = page,
+            ["totalPages"] = pages,
+            ["hasNextPage"] = page < pages,
+        };
+        return Json(HttpStatusCode.OK, answer);
     }
 
     /// <summary>Answers the availability check: a name is available when the account does not hold it.</summary>
@@ -240,8 +245,8 @@ public sealed class StubNameAmServer : HttpMessageHandler
     }
 
     /// <summary>
-    /// Applies a purchase: a registration or a transfer adds the domain as pending, a renewal adds the years to the
-    /// expiry.
+    /// Applies a purchase: a registration or a transfer adds the
+    /// domain as pending, a renewal adds the years to the expiry.
     /// </summary>
     /// <param name="body">The body.</param>
     /// <returns>The purchased items, or a refusal when the name is taken or the domain to renew is not held.</returns>
@@ -261,8 +266,8 @@ public sealed class StubNameAmServer : HttpMessageHandler
                 return Json(HttpStatusCode.BadRequest, new JsonObject { ["message"] = "Domain not found" });
             }
 
-            var years = int.Parse(((string)item["plan"]!["_id"]!).Split('_')[0],
-                System.Globalization.CultureInfo.InvariantCulture);
+            var plan = (string)item["plan"]!["_id"]!;
+            var years = int.Parse(plan.Split('_')[0], System.Globalization.CultureInfo.InvariantCulture);
             held.Expiration = held.Expiration?.AddYears(years);
             return Json(HttpStatusCode.OK, new JsonArray(item.DeepClone()));
         }

@@ -1,12 +1,10 @@
 using Hostpanel.Sdk.Plugins.Enums;
 using Hostpanel.Sdk.Plugins.Registrar;
+using Hostpanel.Sdk.Plugins.Results;
 using Innovayse.Hostpanel.Plugins.NameAm.Application.Interfaces;
 using Innovayse.Hostpanel.Plugins.NameAm.Domain;
 using Microsoft.Extensions.Logging;
 using ActionResult = Hostpanel.Sdk.Plugins.Results.OperationResult<Hostpanel.Sdk.Plugins.Enums.RegistrarRefusalReason>;
-using RecordsResult = Hostpanel.Sdk.Plugins.Results.ValueResult<
-    System.Collections.Generic.IReadOnlyList<Hostpanel.Sdk.Plugins.Registrar.RegistrarDnsRecord>,
-    Hostpanel.Sdk.Plugins.Enums.RegistrarRefusalReason>;
 
 namespace Innovayse.Hostpanel.Plugins.NameAm.Application;
 
@@ -42,7 +40,9 @@ internal sealed class NameAmZoneOperations
     /// <param name="context">The account and the domain.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The records of a type the host knows, or not found when the account does not hold the domain.</returns>
-    public async Task<RecordsResult> GetDnsRecordsAsync(RegistrarDomainContext context, CancellationToken ct)
+    public async Task<ValueResult<IReadOnlyList<RegistrarDnsRecord>, RegistrarRefusalReason>> GetDnsRecordsAsync(
+        RegistrarDomainContext context,
+        CancellationToken ct)
     {
         return await _runner.RunAsync(
             context.Connection,
@@ -51,7 +51,7 @@ internal sealed class NameAmZoneOperations
                 var domain = await session.FindDomainAsync(context.Domain.Name, ct);
                 if (domain is null)
                 {
-                    return RecordsResult.NotFound();
+                    return ValueResult<IReadOnlyList<RegistrarDnsRecord>, RegistrarRefusalReason>.NotFound();
                 }
 
                 if (domain.HasUnreadableRecords)
@@ -59,13 +59,11 @@ internal sealed class NameAmZoneOperations
                     _logger.LogWarning("The DNS zone holds records that could not be read; they are not listed.");
                 }
 
-                IReadOnlyList<RegistrarDnsRecord> records =
-                [
-                    .. domain.Zone.Records.Select(NameAmRecordMapper.ToRegistrar).OfType<RegistrarDnsRecord>(),
-                ];
-                return RecordsResult.Done(records);
+                var known = domain.Zone.Records.Select(NameAmRecordMapper.ToRegistrar).OfType<RegistrarDnsRecord>();
+                IReadOnlyList<RegistrarDnsRecord> records = [.. known];
+                return ValueResult<IReadOnlyList<RegistrarDnsRecord>, RegistrarRefusalReason>.Done(records);
             },
-            RecordsResult.Refused,
+            ValueResult<IReadOnlyList<RegistrarDnsRecord>, RegistrarRefusalReason>.Refused,
             ct);
     }
 
@@ -190,7 +188,10 @@ internal sealed class NameAmZoneOperations
     /// <param name="zone">The complete zone to write.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>Done, not found, or a refusal.</returns>
-    private static async Task<ActionResult> WriteAsync(INameAmSession session, string domainName, NameAmZone zone,
+    private static async Task<ActionResult> WriteAsync(
+        INameAmSession session,
+        string domainName,
+        NameAmZone zone,
         CancellationToken ct)
     {
         var outcome = await session.UpdateDomainAsync(domainName, NameAmDomainChange.ForZone(zone), ct);

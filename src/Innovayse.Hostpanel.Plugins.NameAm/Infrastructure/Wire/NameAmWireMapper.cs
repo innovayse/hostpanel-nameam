@@ -4,8 +4,8 @@ using Innovayse.Hostpanel.Plugins.NameAm.Domain.Enums;
 namespace Innovayse.Hostpanel.Plugins.NameAm.Infrastructure.Wire;
 
 /// <summary>
-/// The one place the plugin's own values are turned into the spelling of Name.am, and the plan words of Name.am are
-/// turned back.
+/// The one place the plugin's own values are turned into the spelling
+/// of Name.am, and the plan words of Name.am are turned back.
 /// </summary>
 internal static class NameAmWireMapper
 {
@@ -47,13 +47,17 @@ internal static class NameAmWireMapper
             return NameAmPurchaseKind.Transfer;
         }
 
-        return string.Equals(behavior, RenewBehavior, StringComparison.OrdinalIgnoreCase) ? NameAmPurchaseKind.Renewal
-            : null;
+        if (string.Equals(behavior, RenewBehavior, StringComparison.OrdinalIgnoreCase))
+        {
+            return NameAmPurchaseKind.Renewal;
+        }
+
+        return null;
     }
 
     /// <summary>
-    /// Builds the cart item of a purchase. A renewal is bought on the renew plan, not on the register plan of the same
-    /// term.
+    /// Builds the cart item of a purchase. A renewal is bought on
+    /// the renew plan, not on the register plan of the same term.
     /// </summary>
     /// <param name="purchase">The purchase.</param>
     /// <returns>The item for the cart.</returns>
@@ -90,10 +94,7 @@ internal static class NameAmWireMapper
     {
         var contact = change.Contact is null ? null : ToContact(change.Contact);
         var nameServers = change.Nameservers is null ? null : ToNameServers(change.Nameservers);
-        var records = change.Zone?
-            .Select(record => new NameAmDnsRecordWire(record.Type, record.Host, record.Value, record.Ttl,
-                CreateRecordAction, record.Priority))
-            .ToList();
+        var records = change.Zone?.Select(ToRecord).ToList();
 
         return new NameAmDomainUpdateWire(
             change.WhoisPrivacy,
@@ -126,6 +127,20 @@ internal static class NameAmWireMapper
             contact.State,
             contact.PostalCode,
             contact.Country);
+    }
+
+    /// <summary>Builds the record of a zone write.</summary>
+    /// <param name="record">The record.</param>
+    /// <returns>The record, as a create of the complete set.</returns>
+    private static NameAmDnsRecordWire ToRecord(NameAmZoneRecord record)
+    {
+        return new NameAmDnsRecordWire(
+            record.Type,
+            record.Host,
+            record.Value,
+            record.Ttl,
+            CreateRecordAction,
+            record.Priority);
     }
 
     /// <summary>Builds the nameserver list.</summary>

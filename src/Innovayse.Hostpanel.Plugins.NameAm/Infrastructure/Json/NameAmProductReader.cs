@@ -50,8 +50,12 @@ internal static class NameAmProductReader
         var tld = NameAmProduct.NormalizeTld(NameAmJson.ReadString(element, NameMember));
 
         // A product that is not an object has no name, so the member lookup below is only reached for an object.
-        if (tld is null || !element.TryGetProperty(PlansMember, out var plans)
-            || plans.ValueKind != JsonValueKind.Array)
+        if (tld is null || !element.TryGetProperty(PlansMember, out var plans))
+        {
+            return null;
+        }
+
+        if (plans.ValueKind != JsonValueKind.Array)
         {
             return null;
         }
@@ -91,22 +95,24 @@ internal static class NameAmProductReader
     }
 
     /// <summary>
-    /// Reads a price that Name.am sends either as a JSON number or as a numeric string. The value is read exactly,
-    /// never rounded.
+    /// Reads a price that Name.am sends either as a JSON number or as
+    /// a numeric string. The value is read exactly, never rounded.
     /// </summary>
     /// <param name="element">The price element.</param>
     /// <returns>The price, or <see langword="null"/> when it is neither a number nor a numeric string.</returns>
     private static decimal? ReadPrice(JsonElement element)
     {
-        switch (element.ValueKind)
+        if (element.ValueKind == JsonValueKind.Number && element.TryGetDecimal(out var number))
         {
-            case JsonValueKind.Number when element.TryGetDecimal(out var number):
-                return number;
-            case JsonValueKind.String when decimal.TryParse(element.GetString(), NumberStyles.Number,
-                CultureInfo.InvariantCulture, out var text):
-                return text;
-            default:
-                return null;
+            return number;
         }
+
+        if (element.ValueKind == JsonValueKind.String
+            && decimal.TryParse(element.GetString(), NumberStyles.Number, CultureInfo.InvariantCulture, out var text))
+        {
+            return text;
+        }
+
+        return null;
     }
 }

@@ -5,8 +5,8 @@ using Innovayse.Hostpanel.Plugins.NameAm.Infrastructure.Json;
 namespace Innovayse.Hostpanel.Plugins.NameAm.Tests.Infrastructure;
 
 /// <summary>
-/// Reading the domain list and the availability answer of Name.am, including the shapes that must not read as "no such
-/// domain".
+/// Reading the domain list and the availability answer of Name.am,
+/// including the shapes that must not read as "no such domain".
 /// </summary>
 public sealed class NameAmDomainReaderTests
 {
@@ -18,6 +18,14 @@ public sealed class NameAmDomainReaderTests
     {
         using var document = JsonDocument.Parse(json);
         return NameAmDomainReader.Find(document.RootElement, name);
+    }
+
+    /// <summary>Reads the parts of a zone record that the tests compare.</summary>
+    /// <param name="record">The record.</param>
+    /// <returns>The type, host, value, time to live and priority.</returns>
+    private static (string Type, string Host, string Value, int Ttl, int? Priority) ReadRecord(NameAmZoneRecord record)
+    {
+        return (record.Type, record.Host, record.Value, record.Ttl, record.Priority);
     }
 
     /// <summary>
@@ -43,26 +51,30 @@ public sealed class NameAmDomainReaderTests
         domain.ExpiresAt.Should().Be(new DateTimeOffset(2027, 3, 15, 0, 0, 0, TimeSpan.Zero));
         domain.Registrant!.PostalCode.Should().Be("0010");
         domain.HasUnreadableRecords.Should().BeFalse();
-        domain.Zone.Records.Select(record => (record.Type, record.Host, record.Value, record.Ttl, record.Priority))
-            .Should().Equal(("A", "www", "192.0.2.1", 300, (int?)null), ("MX", "@", "mail.example.test", 60, (int?)10));
+        var records = domain.Zone.Records.Select(ReadRecord);
+        records.Should().Equal(
+            ("A", "www", "192.0.2.1", 300, (int?)null),
+            ("MX", "@", "mail.example.test", 60, (int?)10));
     }
 
     /// <summary>A domain that is not on the page is not found, and a pending one is not active.</summary>
     [Fact]
     public void Find_ReturnsNullForAnotherDomain_AndReadsPendingAsNotActive()
     {
+        const string pending = """{"docs":[{"domain":"example","tld":"am","status":"pending","records":[]}]}""";
+
         Find("""{"docs":[{"domain":"other","tld":"am"}]}""", "example.am").Should().BeNull();
-        Find("""{"docs":[{"domain":"example","tld":"am","status":"pending","records":[]}]}""",
-            "example.am")!.IsActive.Should().BeFalse();
+        Find(pending, "example.am")!.IsActive.Should().BeFalse();
     }
 
     /// <summary>Dates that cannot be read are absent, never a guess.</summary>
     [Fact]
     public void Find_WithUnreadableDates_ReadsThemAsAbsent()
     {
-        var domain = Find(
-            """{"docs":[{"domain":"example","tld":"am","registered":"soon","expiration":7,"records":[]}]}""",
-            "example.am")!;
+        const string page =
+            """{"docs":[{"domain":"example","tld":"am","registered":"soon","expiration":7,"records":[]}]}""";
+
+        var domain = Find(page, "example.am")!;
 
         domain.RegisteredAt.Should().BeNull();
         domain.ExpiresAt.Should().BeNull();
@@ -103,8 +115,8 @@ public sealed class NameAmDomainReaderTests
     }
 
     /// <summary>
-    /// The next page is known from the flag, or from the page count when there is no flag, and a list without paging is
-    /// one page.
+    /// The next page is known from the flag, or from the page count
+    /// when there is no flag, and a list without paging is one page.
     /// </summary>
     /// <param name="json">The page.</param>
     /// <param name="page">The page that was read.</param>
@@ -129,8 +141,8 @@ public sealed class NameAmDomainReaderTests
     [Fact]
     public void ReadAvailability_ReadsTheAnswerForTheName()
     {
-        using var document = JsonDocument.Parse(
-            """[{"domain":"other.am","available":true},{"domain":"Example.am","available":true}]""");
+        const string answer = """[{"domain":"other.am","available":true},{"domain":"Example.am","available":true}]""";
+        using var document = JsonDocument.Parse(answer);
 
         NameAmDomainReader.ReadAvailability(document.RootElement, "example.am").Should().BeTrue();
         NameAmDomainReader.ReadAvailability(document.RootElement, "third.am").Should().BeFalse();

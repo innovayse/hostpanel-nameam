@@ -3,8 +3,8 @@ namespace Innovayse.Hostpanel.Plugins.NameAm.Domain;
 /// <summary>A domain as the list of the account shows it.</summary>
 /// <param name="IsActive">Whether Name.am reports the domain live.</param>
 /// <param name="RegisteredAt">
-/// When the domain was first registered, or <see langword="null"/> when Name.am did not say or the date could not be
-/// read.
+/// When the domain was first registered, or <see langword="null"/>
+/// when Name.am did not say or the date could not be read.
 /// </param>
 /// <param name="ExpiresAt">
 /// When the registration ends, or <see langword="null"/> when Name.am did not say or the date could not be read.

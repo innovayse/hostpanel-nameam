@@ -1,14 +1,9 @@
 using Hostpanel.Sdk.Plugins.Enums;
 using Hostpanel.Sdk.Plugins.Registrar;
+using Hostpanel.Sdk.Plugins.Results;
 using Innovayse.Hostpanel.Plugins.NameAm.Domain;
 using Innovayse.Hostpanel.Plugins.NameAm.Domain.Enums;
 using ActionResult = Hostpanel.Sdk.Plugins.Results.OperationResult<Hostpanel.Sdk.Plugins.Enums.RegistrarRefusalReason>;
-using ContactResult = Hostpanel.Sdk.Plugins.Results.ValueResult<Hostpanel.Sdk.Plugins.Registrar.RegistrarContact,
-    Hostpanel.Sdk.Plugins.Enums.RegistrarRefusalReason>;
-using EppResult = Hostpanel.Sdk.Plugins.Results.ValueResult<Hostpanel.Sdk.Plugins.Registrar.RegistrarEppCode,
-    Hostpanel.Sdk.Plugins.Enums.RegistrarRefusalReason>;
-using WhoisResult = Hostpanel.Sdk.Plugins.Results.ValueResult<Hostpanel.Sdk.Plugins.Registrar.RegistrarWhois,
-    Hostpanel.Sdk.Plugins.Enums.RegistrarRefusalReason>;
 
 namespace Innovayse.Hostpanel.Plugins.NameAm.Application;
 
@@ -23,8 +18,8 @@ internal sealed class NameAmDomainOperations
     public const string RegistrarName = "Name.am";
 
     /// <summary>
-    /// The fixed phrase for a domain list entry without the dates a WHOIS record needs; nothing from Name.am is
-    /// repeated.
+    /// The fixed phrase for a domain list entry without the dates
+    /// a WHOIS record needs; nothing from Name.am is repeated.
     /// </summary>
     private const string UnreadableWhois = "Name.am gave no usable dates for the domain.";
 
@@ -52,10 +47,14 @@ internal sealed class NameAmDomainOperations
             return ActionResult.Refused(RegistrarRefusalReason.NameserverInvalid);
         }
 
-        var change = NameAmDomainChange.ForNameservers([.. context.Nameservers.Select(nameserver
-            => nameserver.Trim())]);
-        return await ChangeAsync(context.Connection, context.Domain.Name, change,
-            RegistrarRefusalReason.NameserverInvalid, ct);
+        IReadOnlyList<string> nameservers = [.. context.Nameservers.Select(nameserver => nameserver.Trim())];
+        var change = NameAmDomainChange.ForNameservers(nameservers);
+        return await ChangeAsync(
+            context.Connection,
+            context.Domain.Name,
+            change,
+            RegistrarRefusalReason.NameserverInvalid,
+            ct);
     }
 
     /// <summary>Switches the WHOIS privacy of a domain.</summary>
@@ -79,7 +78,8 @@ internal sealed class NameAmDomainOperations
     }
 
     /// <summary>
-    /// Prepares an outgoing transfer by unlocking the domain; the code is then read with <see cref="GetEppCodeAsync"/>.
+    /// Prepares an outgoing transfer by unlocking the domain; the code is then read with
+    /// <see cref="GetEppCodeAsync"/>.
     /// </summary>
     /// <param name="context">The account and the domain.</param>
     /// <param name="ct">Cancellation token.</param>
@@ -87,15 +87,21 @@ internal sealed class NameAmDomainOperations
     public async Task<ActionResult> InitiateOutgoingTransferAsync(RegistrarDomainContext context, CancellationToken ct)
     {
         var change = NameAmDomainChange.ForTransferLock(false);
-        return await ChangeAsync(context.Connection, context.Domain.Name, change,
-            RegistrarRefusalReason.TransferNotAllowed, ct);
+        return await ChangeAsync(
+            context.Connection,
+            context.Domain.Name,
+            change,
+            RegistrarRefusalReason.TransferNotAllowed,
+            ct);
     }
 
     /// <summary>Reads the authorization code of a domain.</summary>
     /// <param name="context">The account and the domain.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The code, not found, or a refusal when Name.am gave no code for a domain it holds.</returns>
-    public async Task<EppResult> GetEppCodeAsync(RegistrarDomainContext context, CancellationToken ct)
+    public async Task<ValueResult<RegistrarEppCode, RegistrarRefusalReason>> GetEppCodeAsync(
+        RegistrarDomainContext context,
+        CancellationToken ct)
     {
         return await _runner.RunAsync(
             context.Connection,
@@ -104,14 +110,17 @@ internal sealed class NameAmDomainOperations
                 var answer = await session.GetTransferCodeAsync(context.Domain.Name, ct);
                 if (answer.Outcome == NameAmLookupOutcome.NotFound)
                 {
-                    return EppResult.NotFound();
+                    return ValueResult<RegistrarEppCode, RegistrarRefusalReason>.NotFound();
                 }
 
-                return string.IsNullOrWhiteSpace(answer.Code)
-                    ? EppResult.Refused(RegistrarRefusalReason.Other)
-                    : EppResult.Done(new RegistrarEppCode(answer.Code));
+                if (string.IsNullOrWhiteSpace(answer.Code))
+                {
+                    return ValueResult<RegistrarEppCode, RegistrarRefusalReason>.Refused(RegistrarRefusalReason.Other);
+                }
+
+                return ValueResult<RegistrarEppCode, RegistrarRefusalReason>.Done(new RegistrarEppCode(answer.Code));
             },
-            EppResult.Refused,
+            ValueResult<RegistrarEppCode, RegistrarRefusalReason>.Refused,
             ct);
     }
 
@@ -119,9 +128,11 @@ internal sealed class NameAmDomainOperations
     /// <param name="context">The account and the domain.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>
-    /// The contact, or not found when the account does not hold the domain or Name.am shows no contact for it.
+    /// The contact, or not found when the account does not hold the domain or Name.am shows no contact.
     /// </returns>
-    public async Task<ContactResult> GetContactAsync(RegistrarDomainContext context, CancellationToken ct)
+    public async Task<ValueResult<RegistrarContact, RegistrarRefusalReason>> GetContactAsync(
+        RegistrarDomainContext context,
+        CancellationToken ct)
     {
         return await _runner.RunAsync(
             context.Connection,
@@ -129,11 +140,15 @@ internal sealed class NameAmDomainOperations
             {
                 var domain = await session.FindDomainAsync(context.Domain.Name, ct);
                 var registrant = domain?.Registrant;
-                return registrant is null
-                    ? ContactResult.NotFound()
-                    : ContactResult.Done(NameAmContactMapper.ToRegistrar(registrant));
+                if (registrant is null)
+                {
+                    return ValueResult<RegistrarContact, RegistrarRefusalReason>.NotFound();
+                }
+
+                var contact = NameAmContactMapper.ToRegistrar(registrant);
+                return ValueResult<RegistrarContact, RegistrarRefusalReason>.Done(contact);
             },
-            ContactResult.Refused,
+            ValueResult<RegistrarContact, RegistrarRefusalReason>.Refused,
             ct);
     }
 
@@ -150,7 +165,11 @@ internal sealed class NameAmDomainOperations
         }
 
         var change = NameAmDomainChange.ForContact(contact);
-        return await ChangeAsync(context.Connection, context.Domain.Name, change, RegistrarRefusalReason.ContactInvalid,
+        return await ChangeAsync(
+            context.Connection,
+            context.Domain.Name,
+            change,
+            RegistrarRefusalReason.ContactInvalid,
             ct);
     }
 
@@ -161,7 +180,9 @@ internal sealed class NameAmDomainOperations
     /// <exception cref="InvalidOperationException">
     /// Name.am listed the domain without the dates a WHOIS record needs.
     /// </exception>
-    public async Task<WhoisResult> GetWhoisAsync(RegistrarWhoisContext context, CancellationToken ct)
+    public async Task<ValueResult<RegistrarWhois, RegistrarRefusalReason>> GetWhoisAsync(
+        RegistrarWhoisContext context,
+        CancellationToken ct)
     {
         return await _runner.RunAsync(
             context.Connection,
@@ -170,7 +191,7 @@ internal sealed class NameAmDomainOperations
                 var domain = await session.FindDomainAsync(context.DomainName, ct);
                 if (domain is null)
                 {
-                    return WhoisResult.NotFound();
+                    return ValueResult<RegistrarWhois, RegistrarRefusalReason>.NotFound();
                 }
 
                 // No invented dates: a record without them is not a WHOIS answer.
@@ -181,10 +202,11 @@ internal sealed class NameAmDomainOperations
                     throw new InvalidOperationException(UnreadableWhois);
                 }
 
-                return WhoisResult.Done(new RegistrarWhois(RegistrarName, RegistrantOf(domain.Registrant),
-                    createdAt.Value, expiresAt.Value));
+                var registrant = RegistrantOf(domain.Registrant);
+                var whois = new RegistrarWhois(RegistrarName, registrant, createdAt.Value, expiresAt.Value);
+                return ValueResult<RegistrarWhois, RegistrarRefusalReason>.Done(whois);
             },
-            WhoisResult.Refused,
+            ValueResult<RegistrarWhois, RegistrarRefusalReason>.Refused,
             ct);
     }
 
@@ -204,8 +226,11 @@ internal sealed class NameAmDomainOperations
     {
         return await _runner.RunAsync(
             connection,
-            async session => NameAmOutcomes.ResultForChange(await session.UpdateDomainAsync(domainName, change, ct),
-                declined),
+            async session =>
+            {
+                var outcome = await session.UpdateDomainAsync(domainName, change, ct);
+                return NameAmOutcomes.ResultForChange(outcome, declined);
+            },
             ActionResult.Refused,
             ct);
     }

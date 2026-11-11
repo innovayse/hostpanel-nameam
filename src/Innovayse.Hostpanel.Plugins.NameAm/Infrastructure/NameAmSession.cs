@@ -18,8 +18,8 @@ namespace Innovayse.Hostpanel.Plugins.NameAm.Infrastructure;
 internal sealed class NameAmSession : INameAmSession
 {
     /// <summary>
-    /// The most pages of the domain list one lookup reads before it gives up, so a list that never ends cannot hold a
-    /// call forever.
+    /// The most pages of the domain list one lookup reads before it
+    /// gives up, so a list that never ends cannot hold a call forever.
     /// </summary>
     private const int MaxListPages = 500;
 
@@ -55,8 +55,8 @@ internal sealed class NameAmSession : INameAmSession
     public async Task<bool> CheckAvailabilityAsync(NameAmDomainName domain, CancellationToken ct)
     {
         var json = NameAmJson.Write(new[] { new NameAmDomainCheckWire(domain.Tld, domain.Full) });
-        var reply = await SendAsync(HttpMethod.Post, NameAmEndpoints.DomainCheck, json,
-            NameAmOperation.CheckAvailability, ct);
+        var path = NameAmEndpoints.DomainCheck;
+        var reply = await SendAsync(HttpMethod.Post, path, json, NameAmOperation.CheckAvailability, ct);
         reply.EnsureSuccess();
 
         using var document = NameAmJson.Parse(reply.Body);
@@ -97,12 +97,14 @@ internal sealed class NameAmSession : INameAmSession
     }
 
     /// <inheritdoc/>
-    public async Task<NameAmWriteOutcome> UpdateDomainAsync(string domainName, NameAmDomainChange change,
+    public async Task<NameAmWriteOutcome> UpdateDomainAsync(
+        string domainName,
+        NameAmDomainChange change,
         CancellationToken ct)
     {
         var json = NameAmJson.Write(NameAmWireMapper.ToUpdate(change));
-        var reply = await SendAsync(HttpMethod.Put, NameAmEndpoints.DomainPath(domainName), json,
-            NameAmOperation.UpdateDomain, ct);
+        var path = NameAmEndpoints.DomainPath(domainName);
+        var reply = await SendAsync(HttpMethod.Put, path, json, NameAmOperation.UpdateDomain, ct);
         return NameAmWriteReader.ReadUpdate(reply);
     }
 
@@ -125,7 +127,8 @@ internal sealed class NameAmSession : INameAmSession
     /// <inheritdoc/>
     public async Task<IReadOnlyList<NameAmProduct>> GetProductsAsync(CancellationToken ct)
     {
-        var reply = await SendAsync(HttpMethod.Get, NameAmEndpoints.Products, null, NameAmOperation.ReadProducts, ct);
+        var path = NameAmEndpoints.Products;
+        var reply = await SendAsync(HttpMethod.Get, path, null, NameAmOperation.ReadProducts, ct);
         reply.EnsureSuccess();
 
         using var document = NameAmJson.Parse(reply.Body);
@@ -139,11 +142,15 @@ internal sealed class NameAmSession : INameAmSession
     /// <param name="operation">The call, for the log.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The status and the body.</returns>
-    private async Task<NameAmReply> SendAsync(HttpMethod method, string pathAndQuery, string? json,
-        NameAmOperation operation, CancellationToken ct)
+    private async Task<NameAmReply> SendAsync(
+        HttpMethod method,
+        string pathAndQuery,
+        string? json,
+        NameAmOperation operation,
+        CancellationToken ct)
     {
-        var reply = await NameAmRequests.SendAsync(_transport, method, NameAmEndpoints.Url(_connection, pathAndQuery),
-            json, _token, ct);
+        var url = NameAmEndpoints.Url(_connection, pathAndQuery);
+        var reply = await NameAmHttp.SendAsync(_transport, method, url, json, _token, ct);
         _logger.LogDebug("Name.am {Operation} answered {Status}.", operation, (int)reply.Status);
         return reply;
     }

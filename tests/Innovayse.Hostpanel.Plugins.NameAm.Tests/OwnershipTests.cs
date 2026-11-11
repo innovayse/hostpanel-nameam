@@ -3,26 +3,19 @@ using Innovayse.Hostpanel.Plugins.NameAm.Tests.Support;
 namespace Innovayse.Hostpanel.Plugins.NameAm.Tests;
 
 /// <summary>
-/// Who owns and publishes the plugin, pinned in the files that state it: Innovayse is the owner, the code is AGPL
-/// licensed and the notice names the Hostpanel contributors whose code it came from.
+/// Who owns and publishes the plugin, pinned in the files that state it: Innovayse is the owner and the notice
+/// names the Hostpanel contributors whose code it came from. The licence itself is pinned in
+/// <see cref="ReleaseMetadataTests"/>.
 /// </summary>
 public sealed class OwnershipTests
 {
-    /// <summary>Reads a text file of the repository.</summary>
-    /// <param name="name">The file name at the repository root.</param>
-    /// <returns>The text of the file.</returns>
-    private static string ReadRepositoryFile(string name)
-    {
-        return File.ReadAllText(PluginFiles.FilePath(name));
-    }
-
     /// <summary>
     /// The notice names Innovayse as the owner and the Hostpanel contributors for the portions they wrote.
     /// </summary>
     [Fact]
     public void Notice_NamesInnovayseAndTheHostpanelContributors()
     {
-        var notice = ReadRepositoryFile("NOTICE");
+        var notice = PluginFiles.ReadText("NOTICE");
 
         notice.Should().Contain("Copyright (c) 2026 Innovayse");
         notice.Should().Contain("Hostpanel contributors");
@@ -32,7 +25,7 @@ public sealed class OwnershipTests
     [Fact]
     public void BuildProperties_NameInnovayseAsTheOwner()
     {
-        var props = ReadRepositoryFile("Directory.Build.props");
+        var props = PluginFiles.ReadText("Directory.Build.props");
 
         props.Should().Contain("<Company>Innovayse</Company>");
         props.Should().Contain("<Authors>Innovayse</Authors>");
@@ -43,23 +36,6 @@ public sealed class OwnershipTests
     [Fact]
     public void Readme_NamesInnovayseAsTheOwnerAndPublisher()
     {
-        ReadRepositoryFile("README.md").Should().Contain("Owned and published by Innovayse");
-    }
-
-    /// <summary>The README names the same licence identifier as the manifest, so the two cannot disagree.</summary>
-    [Fact]
-    public void Readme_NamesTheLicenceOfTheManifest()
-    {
-        using var manifest = System.Text.Json.JsonDocument.Parse(ReadRepositoryFile("plugin.json"));
-        var licence = manifest.RootElement.GetProperty("license").GetString();
-
-        ReadRepositoryFile("README.md").Should().Contain($"`{licence}`");
-    }
-
-    /// <summary>The licence file is the AGPL, the same as the host the code came from.</summary>
-    [Fact]
-    public void Licence_IsTheAgpl()
-    {
-        ReadRepositoryFile("LICENSE").Should().Contain("GNU AFFERO GENERAL PUBLIC LICENSE");
+        PluginFiles.ReadText("README.md").Should().Contain("Owned and published by Innovayse");
     }
 }

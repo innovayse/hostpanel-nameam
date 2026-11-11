@@ -46,8 +46,10 @@ public sealed record NameAmZoneRecord(string Type, string Host, string Value, in
     /// <returns><see langword="true"/> when the record can be sent.</returns>
     public bool IsValid()
     {
-        if (string.IsNullOrWhiteSpace(Type) || string.IsNullOrWhiteSpace(Host) || string.IsNullOrWhiteSpace(Value)
-            || Ttl < 0)
+        var complete = !string.IsNullOrWhiteSpace(Type)
+            && !string.IsNullOrWhiteSpace(Host)
+            && !string.IsNullOrWhiteSpace(Value);
+        if (!complete || Ttl < 0)
         {
             return false;
         }

@@ -16,15 +16,10 @@ internal static class NameAmWriteReader
     /// </summary>
     private const string NoProofOfPurchase = "Name.am did not confirm the purchase.";
 
-    /// <summary>The word in a message that says the account has too little balance.</summary>
-    private const string InsufficientMarker = "insufficient";
-
     /// <summary>
-    /// Wording in a refusal message that says the name cannot be bought. Name.am sends no error code, so the message
-    /// text is the only signal besides the HTTP status. It is matched and never returned or logged.
+    /// The members that mark an answer as an error object; only their presence is read, never their text.
     /// </summary>
-    private static readonly string[] UnavailableMarkers = ["not available", "unavailable", "already registered",
-        "taken"];
+    private static readonly string[] ErrorMembers = ["message", "error"];
 
     /// <summary>Reads the answer to <c>POST /client/carts/purchase</c>.</summary>
     /// <param name="reply">What Name.am answered.</param>
@@ -51,11 +46,11 @@ internal static class NameAmWriteReader
         reply.EnsureSuccess();
         using var document = NameAmJson.Parse(reply.Body);
 
-        // Name.am can answer HTTP 200 with an error object when a business rule is violated.
-        var message = ErrorMessage(document.RootElement);
-        if (message is not null)
+        // Name.am can answer HTTP 200 with an error object when a business rule is violated. It names the cause only in
+        // words, and the wording is not a contract, so the order is declined without reading it.
+        if (IsErrorObject(document.RootElement))
         {
-            return OutcomeOfMessage(message);
+            return NameAmWriteOutcome.Declined;
         }
 
         // Only a list of purchased items counts as bought: any other body, whatever the status says, is no proof.
@@ -95,42 +90,12 @@ internal static class NameAmWriteReader
         return NameAmWriteOutcome.Accepted;
     }
 
-    /// <summary>Finds the error message of an answer, if it has one.</summary>
+    /// <summary>Tells whether an answer is an error object: an object with a message or an error member.</summary>
     /// <param name="root">The root element of the answer.</param>
-    /// <returns>
-    /// The message, or <see langword="null"/> when the answer holds no error. A list is a purchase, never an error.
-    /// </returns>
-    private static string? ErrorMessage(JsonElement root)
+    /// <returns><see langword="true"/> for an error object; a list is a purchase, never an error.</returns>
+    private static bool IsErrorObject(JsonElement root)
     {
-        if (root.ValueKind != JsonValueKind.Object)
-        {
-            return null;
-        }
-
-        var message = NameAmJson.ReadString(root, "message") ?? NameAmJson.ReadString(root, "error");
-        if (message is not null)
-        {
-            return message;
-        }
-
-        // Some errors nest the message: { "error": { "message": "text" } }.
-        return root.TryGetProperty("error", out var error) && error.ValueKind == JsonValueKind.Object
-            ? NameAmJson.ReadString(error, "message")
-            : null;
-    }
-
-    /// <summary>Picks the outcome from the wording of a refusal message.</summary>
-    /// <param name="message">The message of Name.am.</param>
-    /// <returns>Insufficient funds, an unavailable name, or declined when the wording is not recognised.</returns>
-    private static NameAmWriteOutcome OutcomeOfMessage(string message)
-    {
-        if (message.Contains(InsufficientMarker, StringComparison.OrdinalIgnoreCase))
-        {
-            return NameAmWriteOutcome.InsufficientFunds;
-        }
-
-        return UnavailableMarkers.Any(marker => message.Contains(marker, StringComparison.OrdinalIgnoreCase))
-            ? NameAmWriteOutcome.DomainUnavailable
-            : NameAmWriteOutcome.Declined;
+        return root.ValueKind == JsonValueKind.Object
+            && ErrorMembers.Any(member => root.TryGetProperty(member, out _));
     }
 }

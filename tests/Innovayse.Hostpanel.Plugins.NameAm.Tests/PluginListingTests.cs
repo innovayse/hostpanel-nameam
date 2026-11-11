@@ -46,16 +46,28 @@ public sealed partial class PluginListingTests
         return tags.EnumerateArray().Select(tag => tag.GetString() ?? string.Empty).ToList();
     }
 
+    /// <summary>Checks that an image is a real WebP inside the marketplace limits at the pinned size.</summary>
+    /// <param name="bytes">The content of the image.</param>
+    private static void ShouldBeAMarketplaceImage(byte[] bytes)
+    {
+        var size = PluginFiles.ReadWebpSize(bytes);
+
+        bytes.Length.Should().BeInRange(1, MaxImageBytes);
+        size.Should().NotBeNull();
+        size!.Value.Width.Should().Be(ImageWidth);
+        size.Value.Height.Should().Be(ImageHeight);
+    }
+
     /// <summary>The manifest lists one to ten tags, each well formed, none twice.</summary>
     [Fact]
     public void Manifest_ListsWellFormedTags()
     {
         var tags = ReadTags();
 
-        Assert.NotEmpty(tags);
-        Assert.True(tags.Count <= MaxTags, "A manifest lists at most 10 tags.");
-        Assert.Equal(tags.Count, tags.Distinct().Count());
-        Assert.All(tags, tag => Assert.Matches(TagPattern(), tag));
+        tags.Should().NotBeEmpty();
+        tags.Should().HaveCountLessThanOrEqualTo(MaxTags);
+        tags.Should().OnlyHaveUniqueItems();
+        tags.Should().OnlyContain(tag => TagPattern().IsMatch(tag));
     }
 
     /// <summary>
@@ -64,14 +76,7 @@ public sealed partial class PluginListingTests
     [Fact]
     public void Cover_IsARealWebpImageWithinTheMarketplaceLimits()
     {
-        var path = PluginFiles.FilePath("screenshots", CoverFile);
-        var bytes = File.ReadAllBytes(path);
-        var size = PluginFiles.ReadWebpSize(bytes);
-
-        Assert.InRange(bytes.Length, 1, MaxImageBytes);
-        Assert.NotNull(size);
-        Assert.Equal(ImageWidth, size!.Value.Width);
-        Assert.Equal(ImageHeight, size.Value.Height);
+        ShouldBeAMarketplaceImage(PluginFiles.ReadBytes("screenshots", CoverFile));
     }
 
     /// <summary>
@@ -82,20 +87,14 @@ public sealed partial class PluginListingTests
     public void Screenshots_AreWithinTheMarketplaceLimitsAndHaveSources()
     {
         const int maxScreenshots = 10;
-        var files = Directory.GetFiles(PluginFiles.FilePath("screenshots"), "*.webp");
+        var files = PluginFiles.Files("screenshots", "*.webp");
 
-        Assert.InRange(files.Length, 2, maxScreenshots);
+        files.Length.Should().BeInRange(2, maxScreenshots);
         foreach (var file in files)
         {
-            var bytes = File.ReadAllBytes(file);
-            var size = PluginFiles.ReadWebpSize(bytes);
-
-            Assert.InRange(bytes.Length, 1, MaxImageBytes);
-            Assert.NotNull(size);
-            Assert.Equal(ImageWidth, size!.Value.Width);
-            Assert.Equal(ImageHeight, size.Value.Height);
-            Assert.True(File.Exists(PluginFiles.FilePath("design", Path.GetFileNameWithoutExtension(file) + ".svg")),
-                file + " needs its SVG source");
+            ShouldBeAMarketplaceImage(PluginFiles.ReadBytes("screenshots", Path.GetFileName(file)));
+            var source = Path.GetFileNameWithoutExtension(file) + ".svg";
+            PluginFiles.Exists("design", source).Should().BeTrue($"{source} is the editable source of {file}");
         }
     }
 
@@ -105,9 +104,7 @@ public sealed partial class PluginListingTests
     [Fact]
     public void Cover_HasItsSvgSource()
     {
-        var path = PluginFiles.FilePath("design", "nameam-cover.svg");
-
-        Assert.True(File.Exists(path));
-        Assert.Contains("<svg", File.ReadAllText(path), StringComparison.Ordinal);
+        PluginFiles.Exists("design", "nameam-cover.svg").Should().BeTrue();
+        PluginFiles.ReadText("design", "nameam-cover.svg").Should().Contain("<svg");
     }
 }

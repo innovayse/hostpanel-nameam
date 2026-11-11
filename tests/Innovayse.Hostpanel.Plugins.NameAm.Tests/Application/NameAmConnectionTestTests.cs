@@ -18,8 +18,8 @@ public sealed class NameAmConnectionTestTests
     /// <returns>The result.</returns>
     private static Task<PanelConnectionTestResult> TestAsync(NameAmHarness harness, RegistrarConnection connection)
     {
-        return harness.Plugin.TestConnectionAsync(new RegistrarTestConnectionContext(connection),
-            CancellationToken.None);
+        var context = new RegistrarTestConnectionContext(connection);
+        return harness.Plugin.TestConnectionAsync(context, CancellationToken.None);
     }
 
     /// <summary>An account Name.am accepts is connected, and only the sign in is sent.</summary>
@@ -96,15 +96,20 @@ public sealed class NameAmConnectionTestTests
     }
 
     /// <summary>
-    /// A server that is down, errors, or answers a page that is not its API is unreachable, and the test does not
-    /// throw.
+    /// A server that is down, errors, or answers a page that is
+    /// not its API is unreachable, and the test does not throw.
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
     public async Task UnreachableName_IsReportedAsUnreachable()
     {
-        foreach (var reply in new[] { StubReply.Down(), StubReply.Json(HttpStatusCode.BadGateway, "{}"),
-            StubReply.Html("<html>maintenance</html>") })
+        StubReply[] replies =
+        [
+            StubReply.Down(),
+            StubReply.Json(HttpStatusCode.BadGateway, "{}"),
+            StubReply.Html("<html>maintenance</html>"),
+        ];
+        foreach (var reply in replies)
         {
             var harness = new NameAmHarness();
             harness.Server.Script(HttpMethod.Post, "/auth/login", reply);
@@ -143,7 +148,7 @@ public sealed class NameAmConnectionTestTests
         await harness.Plugin.CheckDomainActiveAsync(NameAmSamples.DomainContext(), CancellationToken.None);
 
         harness.Server.Requests[0].Authorization.Should().BeNull();
-        harness.Server.Requests.Skip(1).Should().OnlyContain(request
-            => request.Authorization == $"Bearer {StubNameAmServer.Token}");
+        var expected = $"Bearer {StubNameAmServer.Token}";
+        harness.Server.Requests.Skip(1).Should().OnlyContain(request => request.Authorization == expected);
     }
 }

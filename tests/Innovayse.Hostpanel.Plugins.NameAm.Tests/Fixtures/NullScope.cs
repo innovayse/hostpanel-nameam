@@ -1,4 +1,4 @@
-namespace Innovayse.Hostpanel.Plugins.NameAm.Tests;
+namespace Innovayse.Hostpanel.Plugins.NameAm.Tests.Fixtures;
 
 /// <summary>No-op <see cref="IDisposable"/> returned by <see cref="CapturingLogger.BeginScope{TState}"/>.</summary>
 internal sealed class NullScope : IDisposable

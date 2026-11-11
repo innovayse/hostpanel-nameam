@@ -95,7 +95,13 @@ public sealed class StubDomain
     /// <returns>The record.</returns>
     public static JsonObject Record(string type, string host, string content, int ttl, int? priority)
     {
-        return new JsonObject { ["type"] = type, ["name"] = host, ["content"] = content, ["ttl"] = ttl,
-            ["priority"] = priority };
+        return new JsonObject
+        {
+            ["type"] = type,
+            ["name"] = host,
+            ["content"] = content,
+            ["ttl"] = ttl,
+            ["priority"] = priority,
+        };
     }
 }

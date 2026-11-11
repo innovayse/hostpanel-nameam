@@ -4,9 +4,9 @@ using Innovayse.Hostpanel.Plugins.NameAm.Domain;
 namespace Innovayse.Hostpanel.Plugins.NameAm.Infrastructure.Json;
 
 /// <summary>
-/// Reads the domain list of the account and the availability answer. A body that is not the shape Name.am documents
-/// raises an exception instead of reading as "no such domain": a domain wrongly reported missing would be bought a
-/// second time.
+/// Reads the domain list of the account and the availability answer. A body that is
+/// not the shape Name.am documents raises an exception instead of reading as "no
+/// such domain": a domain wrongly reported missing would be bought a second time.
 /// </summary>
 internal static class NameAmDomainReader
 {
@@ -101,8 +101,8 @@ internal static class NameAmDomainReader
         foreach (var item in root.EnumerateArray())
         {
             var available = NameAmJson.ReadBool(item, "available");
-            if (available is not null && string.Equals(NameAmJson.ReadString(item, "domain"), domainName,
-                StringComparison.OrdinalIgnoreCase))
+            var name = NameAmJson.ReadString(item, "domain");
+            if (available is not null && string.Equals(name, domainName, StringComparison.OrdinalIgnoreCase))
             {
                 return available.Value;
             }
@@ -197,20 +197,24 @@ internal static class NameAmDomainReader
             return null;
         }
 
-        var host = NameAmJson.ReadString(element, "name");
-        if (!TryReadNumber(element, "ttl", NameAmZoneRecord.DefaultTtl, out var ttl) || !TryReadNumber(element,
-            "priority", null, out var priority))
+        if (!TryReadNumber(element, "ttl", NameAmZoneRecord.DefaultTtl, out var ttl))
         {
             return null;
         }
 
-        return new NameAmZoneRecord(type, string.IsNullOrWhiteSpace(host) ? NameAmZoneRecord.ApexHost : host, content,
-            ttl ?? NameAmZoneRecord.DefaultTtl, priority);
+        if (!TryReadNumber(element, "priority", null, out var priority))
+        {
+            return null;
+        }
+
+        var name = NameAmJson.ReadString(element, "name");
+        var host = string.IsNullOrWhiteSpace(name) ? NameAmZoneRecord.ApexHost : name;
+        return new NameAmZoneRecord(type, host, content, ttl ?? NameAmZoneRecord.DefaultTtl, priority);
     }
 
     /// <summary>
-    /// Reads an optional whole-number member: absent or null reads as the fallback, anything else must be a whole
-    /// number.
+    /// Reads an optional whole-number member: absent or null reads
+    /// as the fallback, anything else must be a whole number.
     /// </summary>
     /// <param name="element">The record.</param>
     /// <param name="name">The member name.</param>

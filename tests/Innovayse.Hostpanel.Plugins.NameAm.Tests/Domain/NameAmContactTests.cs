@@ -9,8 +9,17 @@ public sealed class NameAmContactTests
 {
     /// <summary>A complete contact, invented.</summary>
     private static readonly NameAmContact Complete = new(
-        "Ani", "Hakobyan", null, "ani@example.test", "+374.10123456", "1 Main St", null, "Yerevan", string.Empty,
-            "0010", "AM");
+        "Ani",
+        "Hakobyan",
+        null,
+        "ani@example.test",
+        "+374.10123456",
+        "1 Main St",
+        null,
+        "Yerevan",
+        string.Empty,
+        "0010",
+        "AM");
 
     /// <summary>
     /// A contact with every required detail is complete, with or without a state and a second address line.

@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text.Json.Nodes;
 using Hostpanel.Sdk.Plugins.Enums;
 using Hostpanel.Sdk.Plugins.Registrar;
@@ -12,6 +13,12 @@ namespace Innovayse.Hostpanel.Plugins.NameAm.Tests.Application;
 /// </summary>
 public sealed class NameAmRegistrarContractTests
 {
+    /// <summary>How many times each contract check repeats a call.</summary>
+    private const int Calls = 3;
+
+    /// <summary>The cancellation token every call of these tests uses.</summary>
+    private static readonly CancellationToken Ct = CancellationToken.None;
+
     /// <summary>The expiry the host holds for the sample domain before a renewal.</summary>
     private static readonly DateTimeOffset HeldExpiry = new(2027, 3, 15, 0, 0, 0, TimeSpan.Zero);
 
@@ -40,6 +47,13 @@ public sealed class NameAmRegistrarContractTests
         return harness;
     }
 
+    /// <summary>Builds a change of the contact of the sample domain.</summary>
+    /// <returns>The context.</returns>
+    private static RegistrarContactContext ContactChange()
+    {
+        return new RegistrarContactContext(NameAmSamples.Connection(), NameAmSamples.Domain, NameAmSamples.Contact);
+    }
+
     /// <summary>
     /// Repeating a registration answers already applied with the same reference and buys the domain once.
     /// </summary>
@@ -49,8 +63,11 @@ public sealed class NameAmRegistrarContractTests
     {
         var harness = new NameAmHarness();
 
-        var first = await RegistrarContract.AssertRegisterIsIdempotentAsync(harness.Plugin, NameAmSamples.Register(), 3,
-            CancellationToken.None);
+        var first = await RegistrarContract.AssertRegisterIsIdempotentAsync(
+            harness.Plugin,
+            NameAmSamples.Register(),
+            Calls,
+            Ct);
 
         first.Outcome.Should().Be(PanelOperationOutcome.Succeeded);
         first.Value!.RegistrarRef.Should().Be(NameAmSamples.DomainName);
@@ -66,8 +83,11 @@ public sealed class NameAmRegistrarContractTests
     {
         var harness = new NameAmHarness();
 
-        var first = await RegistrarContract.AssertTransferIsIdempotentAsync(harness.Plugin, NameAmSamples.Transfer(), 3,
-            CancellationToken.None);
+        var first = await RegistrarContract.AssertTransferIsIdempotentAsync(
+            harness.Plugin,
+            NameAmSamples.Transfer(),
+            Calls,
+            Ct);
 
         first.Value!.RequiresPolling.Should().BeTrue();
         harness.Server.Purchases.Should().ContainSingle();
@@ -80,12 +100,15 @@ public sealed class NameAmRegistrarContractTests
     {
         var harness = HarnessWithDomain();
 
-        await RegistrarContract.AssertRenewIsIdempotentAsync(harness.Plugin, NameAmSamples.Renew(1, HeldExpiry), 3,
-            CancellationToken.None);
+        await RegistrarContract.AssertRenewIsIdempotentAsync(
+            harness.Plugin,
+            NameAmSamples.Renew(1, HeldExpiry),
+            Calls,
+            Ct);
 
         harness.Server.Purchases.Should().ContainSingle();
-        harness.Server.Find(NameAmSamples.DomainName)!.Expiration.Should().Be(new DateTime(2028, 3, 15, 0, 0, 0,
-            DateTimeKind.Utc));
+        var expiry = harness.Server.Find(NameAmSamples.DomainName)!.Expiration;
+        expiry.Should().Be(new DateTime(2028, 3, 15, 0, 0, 0, DateTimeKind.Utc));
     }
 
     /// <summary>Repeating a change of the nameservers is a success every time.</summary>
@@ -94,14 +117,15 @@ public sealed class NameAmRegistrarContractTests
     public async Task SetNameservers_IsIdempotent()
     {
         var harness = HarnessWithDomain();
-        var context = new RegistrarNameserversContext(NameAmSamples.Connection(), NameAmSamples.Domain,
+        var context = new RegistrarNameserversContext(
+            NameAmSamples.Connection(),
+            NameAmSamples.Domain,
             ["ns1.example.test", "ns2.example.test"]);
 
-        await RegistrarContract.AssertSetNameserversIsIdempotentAsync(harness.Plugin, context, 3,
-            CancellationToken.None);
+        await RegistrarContract.AssertSetNameserversIsIdempotentAsync(harness.Plugin, context, Calls, Ct);
 
-        harness.Server.Find(NameAmSamples.DomainName)!.NameServers.Should().Equal("ns1.example.test",
-            "ns2.example.test");
+        var written = harness.Server.Find(NameAmSamples.DomainName)!.NameServers;
+        written.Should().Equal("ns1.example.test", "ns2.example.test");
     }
 
     /// <summary>Repeating the WHOIS privacy and the registrar lock switches is a success every time.</summary>
@@ -111,12 +135,21 @@ public sealed class NameAmRegistrarContractTests
     {
         var harness = HarnessWithDomain();
 
-        await RegistrarContract.AssertSetWhoisPrivacyIsIdempotentAsync(harness.Plugin, NameAmSamples.Flag(true), 3,
-            CancellationToken.None);
-        await RegistrarContract.AssertSetRegistrarLockIsIdempotentAsync(harness.Plugin, NameAmSamples.Flag(false), 3,
-            CancellationToken.None);
-        await RegistrarContract.AssertInitiateOutgoingTransferIsIdempotentAsync(harness.Plugin,
-            NameAmSamples.DomainContext(), 3, CancellationToken.None);
+        await RegistrarContract.AssertSetWhoisPrivacyIsIdempotentAsync(
+            harness.Plugin,
+            NameAmSamples.Flag(true),
+            Calls,
+            Ct);
+        await RegistrarContract.AssertSetRegistrarLockIsIdempotentAsync(
+            harness.Plugin,
+            NameAmSamples.Flag(false),
+            Calls,
+            Ct);
+        await RegistrarContract.AssertInitiateOutgoingTransferIsIdempotentAsync(
+            harness.Plugin,
+            NameAmSamples.DomainContext(),
+            Calls,
+            Ct);
 
         var domain = harness.Server.Find(NameAmSamples.DomainName)!;
         domain.WhoisPrivacy.Should().BeTrue();
@@ -129,34 +162,39 @@ public sealed class NameAmRegistrarContractTests
     public async Task SetContact_IsIdempotent()
     {
         var harness = HarnessWithDomain();
-        var context = new RegistrarContactContext(NameAmSamples.Connection(), NameAmSamples.Domain,
-            NameAmSamples.Contact);
 
-        await RegistrarContract.AssertSetContactIsIdempotentAsync(harness.Plugin, context, 3, CancellationToken.None);
+        await RegistrarContract.AssertSetContactIsIdempotentAsync(harness.Plugin, ContactChange(), Calls, Ct);
     }
 
     /// <summary>
-    /// Repeating an add, an update and a delete of a DNS record is a success every time and leaves the other records
-    /// alone.
+    /// Repeating an add, an update and a delete of a DNS record is a success every time
+    /// and leaves the other records alone.
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
     public async Task DnsRecords_AreIdempotent()
     {
         var harness = HarnessWithDomain();
+        var connection = NameAmSamples.Connection();
         var added = NameAmSamples.Record(RegistrarDnsRecordType.Txt, "@", "v=spf1 -all");
         var current = NameAmSamples.Record(RegistrarDnsRecordType.A, "www", "192.0.2.1");
         var updated = current with { Ttl = 600 };
 
         await RegistrarContract.AssertAddDnsRecordIsIdempotentAsync(
-            harness.Plugin, new RegistrarDnsRecordContext(NameAmSamples.Connection(), NameAmSamples.Domain, added), 3,
-                CancellationToken.None);
+            harness.Plugin,
+            new RegistrarDnsRecordContext(connection, NameAmSamples.Domain, added),
+            Calls,
+            Ct);
         await RegistrarContract.AssertUpdateDnsRecordIsIdempotentAsync(
-            harness.Plugin, new RegistrarDnsRecordUpdateContext(NameAmSamples.Connection(), NameAmSamples.Domain,
-                current, updated), 3, CancellationToken.None);
+            harness.Plugin,
+            new RegistrarDnsRecordUpdateContext(connection, NameAmSamples.Domain, current, updated),
+            Calls,
+            Ct);
         await RegistrarContract.AssertDeleteDnsRecordIsIdempotentAsync(
-            harness.Plugin, new RegistrarDnsRecordRemovalContext(NameAmSamples.Connection(), NameAmSamples.Domain,
-                added), 3, CancellationToken.None);
+            harness.Plugin,
+            new RegistrarDnsRecordRemovalContext(connection, NameAmSamples.Domain, added),
+            Calls,
+            Ct);
 
         var records = harness.Server.Find(NameAmSamples.DomainName)!.Records!;
         records.Should().ContainSingle();
@@ -169,12 +207,10 @@ public sealed class NameAmRegistrarContractTests
     public async Task Reads_AnswerValues()
     {
         var harness = HarnessWithDomain();
+        var whois = new RegistrarWhoisContext(NameAmSamples.Connection(), NameAmSamples.DomainName);
 
-        await RegistrarContract.AssertReadsAnswerValuesAsync(harness.Plugin, NameAmSamples.DomainContext(),
-            CancellationToken.None);
-        await RegistrarContract.AssertWhoisAnswersAsync(
-            harness.Plugin, new RegistrarWhoisContext(NameAmSamples.Connection(), NameAmSamples.DomainName),
-                CancellationToken.None);
+        await RegistrarContract.AssertReadsAnswerValuesAsync(harness.Plugin, NameAmSamples.DomainContext(), Ct);
+        await RegistrarContract.AssertWhoisAnswersAsync(harness.Plugin, whois, Ct);
     }
 
     /// <summary>
@@ -186,8 +222,10 @@ public sealed class NameAmRegistrarContractTests
     {
         var harness = HarnessWithDomain();
 
-        await RegistrarContract.AssertUnknownDomainIsNotFoundAsync(harness.Plugin,
-            NameAmSamples.DomainContext("ghost.am"), CancellationToken.None);
+        await RegistrarContract.AssertUnknownDomainIsNotFoundAsync(
+            harness.Plugin,
+            NameAmSamples.DomainContext("ghost.am"),
+            Ct);
     }
 
     /// <summary>The connection test answers a connected result for an account Name.am accepts.</summary>
@@ -196,53 +234,70 @@ public sealed class NameAmRegistrarContractTests
     public async Task TestConnection_Answers()
     {
         var harness = new NameAmHarness();
+        var context = new RegistrarTestConnectionContext(NameAmSamples.Connection());
 
-        var result = await RegistrarContract.AssertTestConnectionAnswersAsync(
-            harness.Plugin, new RegistrarTestConnectionContext(NameAmSamples.Connection()), CancellationToken.None);
+        var result = await RegistrarContract.AssertTestConnectionAnswersAsync(harness.Plugin, context, Ct);
 
         result.Outcome.Should().Be(PanelConnectionOutcome.Connected);
     }
 
     /// <summary>
-    /// No context, result or log line of the plugin prints the password, the token, the authorization code or a contact
-    /// detail.
+    /// No context, result or log line of the plugin prints the password, the token,
+    /// the authorization code or a contact detail.
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
     public async Task Secrets_NeverAppearInAResultOrTheLog()
     {
         var harness = HarnessWithDomain();
-        harness.Server.Script(HttpMethod.Put, "/client/domains/example.am", StubReply.Json(System.Net.HttpStatusCode.OK,
-            "{}"), StubReply.Json(System.Net.HttpStatusCode.InternalServerError, "{}"));
+        harness.Server.Script(
+            HttpMethod.Put,
+            "/client/domains/example.am",
+            StubReply.Json(HttpStatusCode.OK, "{}"),
+            StubReply.Json(HttpStatusCode.InternalServerError, "{}"));
         var transfer = NameAmSamples.Transfer();
         var register = NameAmSamples.Register();
-        var contact = new RegistrarContactContext(NameAmSamples.Connection(), NameAmSamples.Domain,
-            NameAmSamples.Contact);
+        var contact = ContactChange();
+        var wrongAccount = NameAmSamples.Account(StubNameAmServer.Email, "wrong-password-3");
+        var availability = new RegistrarAvailabilityContext(wrongAccount, NameAmSamples.DomainName);
 
-        var registered = await harness.Plugin.RegisterAsync(register, CancellationToken.None);
-        var transferred = await harness.Plugin.TransferAsync(transfer, CancellationToken.None);
-        var epp = await harness.Plugin.GetEppCodeAsync(NameAmSamples.DomainContext(), CancellationToken.None);
-        var read = await harness.Plugin.GetContactAsync(NameAmSamples.DomainContext(), CancellationToken.None);
-        var changed = await harness.Plugin.SetContactAsync(contact, CancellationToken.None);
-        var failed = await Record.ExceptionAsync(() => harness.Plugin.SetContactAsync(contact, CancellationToken.None));
-        var rejected = await harness.Plugin.CheckAvailabilityAsync(
-            new RegistrarAvailabilityContext(NameAmSamples.Account(StubNameAmServer.Email, "wrong-password-3"),
-                NameAmSamples.DomainName), CancellationToken.None);
+        var registered = await harness.Plugin.RegisterAsync(register, Ct);
+        var transferred = await harness.Plugin.TransferAsync(transfer, Ct);
+        var epp = await harness.Plugin.GetEppCodeAsync(NameAmSamples.DomainContext(), Ct);
+        var read = await harness.Plugin.GetContactAsync(NameAmSamples.DomainContext(), Ct);
+        var changed = await harness.Plugin.SetContactAsync(contact, Ct);
+        var failed = await Record.ExceptionAsync(() => harness.Plugin.SetContactAsync(contact, Ct));
+        var rejected = await harness.Plugin.CheckAvailabilityAsync(availability, Ct);
 
-        string?[] secrets = [StubNameAmServer.Password, StubNameAmServer.Token, NameAmSamples.EppCode, "stub-epp-1",
-            NameAmSamples.ContactEmail, StubNameAmServer.Email];
-        foreach (var printed in new object[] { register, transfer, contact, registered, transferred, epp, read, changed,
-            rejected })
+        string?[] secrets =
+        [
+            StubNameAmServer.Password,
+            StubNameAmServer.Token,
+            NameAmSamples.EppCode,
+            "stub-epp-1",
+            NameAmSamples.ContactEmail,
+            StubNameAmServer.Email,
+        ];
+        object[] printed = [register, transfer, contact, registered, transferred, epp, read, changed, rejected];
+        foreach (var value in printed)
         {
-            RegistrarContract.AssertHidesSecrets(printed, secrets);
+            RegistrarContract.AssertHidesSecrets(value, secrets);
         }
 
         failed.Should().BeOfType<HttpRequestException>();
         RegistrarContract.AssertHidesSecrets(failed!, secrets);
         harness.Log.Messages.Should().NotBeEmpty();
-        harness.Log.Messages.Should().NotContain(message => secrets.Any(secret => secret != null
-            && message.Contains(secret)));
-        harness.Log.Messages.Should().NotContain(message => message.Contains(NameAmSamples.DomainName)
-            || message.Contains("wrong-password-3"));
+        harness.Log.Messages.Should().NotContain(message => secrets.Any(secret => IsIn(message, secret)));
+        harness.Log.Messages.Should().NotContain(message => IsIn(message, NameAmSamples.DomainName));
+        harness.Log.Messages.Should().NotContain(message => IsIn(message, "wrong-password-3"));
+    }
+
+    /// <summary>Tells whether a log line contains a value.</summary>
+    /// <param name="message">The log line.</param>
+    /// <param name="value">The value to look for, or <see langword="null"/> for none.</param>
+    /// <returns><see langword="true"/> when the line contains the value.</returns>
+    private static bool IsIn(string message, string? value)
+    {
+        return value is not null && message.Contains(value, StringComparison.Ordinal);
     }
 }

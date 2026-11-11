@@ -25,7 +25,17 @@ public static class NameAmSamples
 
     /// <summary>Gets a complete registrant contact.</summary>
     public static RegistrarContact Contact { get; } = new(
-        "Ani", "Hakobyan", null, ContactEmail, "+374.10123456", "1 Main St", null, "Yerevan", "Yerevan", "0010", "AM");
+        "Ani",
+        "Hakobyan",
+        null,
+        ContactEmail,
+        "+374.10123456",
+        "1 Main St",
+        null,
+        "Yerevan",
+        "Yerevan",
+        "0010",
+        "AM");
 
     /// <summary>Builds the account the stand-in accepts.</summary>
     /// <param name="testMode">Whether the account asks for test mode.</param>
@@ -59,8 +69,8 @@ public static class NameAmSamples
     /// <returns>The context.</returns>
     public static RegistrarRegisterContext Register(bool testMode = false)
     {
-        return new RegistrarRegisterContext(Connection(testMode), DomainName, 1, true, true, ["ns1.example.test",
-            "ns2.example.test"], Contact);
+        IReadOnlyList<string> nameservers = ["ns1.example.test", "ns2.example.test"];
+        return new RegistrarRegisterContext(Connection(testMode), DomainName, 1, true, true, nameservers, Contact);
     }
 
     /// <summary>Builds an incoming transfer of the sample domain.</summary>
@@ -94,7 +104,11 @@ public static class NameAmSamples
     /// <param name="ttl">The time to live.</param>
     /// <param name="priority">The priority, or <see langword="null"/>.</param>
     /// <returns>The record, without a registrar side id.</returns>
-    public static RegistrarDnsRecord Record(RegistrarDnsRecordType type, string host, string value, int ttl = 300,
+    public static RegistrarDnsRecord Record(
+        RegistrarDnsRecordType type,
+        string host,
+        string value,
+        int ttl = 300,
         int? priority = null)
     {
         return new RegistrarDnsRecord(null, type, host, value, ttl, priority);
