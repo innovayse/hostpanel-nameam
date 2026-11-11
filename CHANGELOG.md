@@ -1,0 +1,40 @@
+# Changelog
+
+All notable changes to this plugin are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the plugin follows
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [1.0.0]
+
+First release as a separate plugin, moved out of the Hostpanel host.
+
+### Added
+
+- The Name.am registrar through `IRegistrarOperationsPlugin` and `IRegistrarWhoisPlugin` of `Hostpanel.Sdk` 3.6.0, with the capabilities `registrarOperations` and `registrarWhois`: availability, registration, incoming transfer, renewal, the check on a pending order, the authorization code, outgoing transfer preparation, nameservers, WHOIS privacy, the registrar lock, the registrant contact, DNS records, the price list, the WHOIS lookup and the connection test. Cancelling a transfer and automatic renewal answer not supported.
+- Every request goes out through the transport of the host. The plugin keeps no state between calls and signs in once per operation.
+- A repeat after a lost answer is a success: register and transfer ask the domain list first, a renewal compares the listed expiry with the expiry the host held, and every change sets the wanted state.
+- The settings `email`, `password`, `api_url` and `test_mode`, the keys the host already stores for Name.am, with English, Russian and Armenian texts.
+- Tests against a stand-in Name.am at the HTTP boundary, including the `RegistrarContract` checks of the SDK, and an architecture test for the layers.
+- Marketplace listing: tags in `plugin.json`, the official Name.am logo as the icon, a cover and three screenshots of 1600 by 1000 pixels in `screenshots/`, with their sources in `design/`. `PluginListingTests` pins the tags and the images.
+- A signed release workflow with the key held in a protected environment.
+
+### Changed
+
+Differences from the built in provider of the host:
+
+- The settings arrive with each call. The `NameAm` configuration section, its startup check and the process wide token store are gone. Only `https` addresses without embedded login are accepted.
+- Refusals are reasons: an account that is missing or rejected, or a right Name.am refuses, is `AccessDenied`; insufficient funds, a name that cannot be bought (`TransferNotAllowed` for a transfer) and an unknown cause are `InsufficientFunds`, `DomainUnavailable` and `Other`. The host returned error codes.
+- A result that is not known throws: a server error, a timeout, a 408 or 429, a body that is not JSON, and a purchase answer that lists nothing. The host turned these into failed results.
+- The retry layer and timeouts of the host for this registrar are gone; the transport of the host has no retry rule.
+- Register and transfer ask the domain list before buying, not only after a refusal. A new registration answers no expiry (the host computed now plus the years). All nameservers are sent. A term below one year, a name without a suffix, a blank authorization code and an incomplete contact are refused without a request.
+- A renewal reads the domain list first: a name the account does not hold is not found, and a renewal already in the listed expiry is already applied.
+- `CheckDomainActiveAsync` answers an order that keeps polling or a live one, and not found for an unlisted name. A live domain with no readable expiry answers none (the host invented now plus one year).
+- Automatic renewal, e-mail forwarding and the DNS management switch are not supported. The host answered success without doing anything.
+- An unknown domain is not found for nameservers, lock, privacy and the authorization code. An empty or blank nameserver list is refused. A domain with no code is refused. Setting an incomplete contact is refused.
+- DNS records are found by type, host and value. Record types the host has no value for are written back untouched, an unreadable zone is never rewritten, an incomplete record is refused, and adding an existing record or deleting a missing one is already applied.
+- Prices: the top level domain is lower case without a dot, a plan whose term cannot be read is skipped, a term with two different prices is left out, a product with no usable price is not listed, and an answer that is not a list throws.
+- A WHOIS answer for a domain without dates, an availability answer that is not a list and a domain list that is not in the documented shape throw. The host answered invented dates, "not available" and "no such domain".
+- The connection test answers not configured, authentication failed or unreachable.
+- Logs carry the call and the status number only, no domain names. The contact and login records print masked.

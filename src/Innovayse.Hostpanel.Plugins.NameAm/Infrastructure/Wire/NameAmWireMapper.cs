@@ -1,0 +1,126 @@
+using Innovayse.Hostpanel.Plugins.NameAm.Domain;
+using Innovayse.Hostpanel.Plugins.NameAm.Domain.Enums;
+
+namespace Innovayse.Hostpanel.Plugins.NameAm.Infrastructure.Wire;
+
+/// <summary>The one place the plugin's own values are turned into the spelling of Name.am, and the plan words of Name.am are turned back.</summary>
+internal static class NameAmWireMapper
+{
+    /// <summary>The behaviour Name.am gives a registration plan.</summary>
+    public const string RegisterBehavior = "register";
+
+    /// <summary>The behaviour Name.am gives a transfer plan.</summary>
+    public const string TransferBehavior = "transfer";
+
+    /// <summary>The behaviour Name.am gives a renewal plan.</summary>
+    public const string RenewBehavior = "renew";
+
+    /// <summary>The cart item type that buys a new registration.</summary>
+    private const string RegistrationItemType = "domain_registration";
+
+    /// <summary>The cart item type that buys an incoming transfer.</summary>
+    private const string TransferItemType = "domain_transfer";
+
+    /// <summary>The cart item type that buys a renewal.</summary>
+    private const string RenewalItemType = "domain_renew";
+
+    /// <summary>The write action Name.am expects on each record of a zone that is replaced as a whole.</summary>
+    private const string CreateRecordAction = "CREATE";
+
+    /// <summary>Reads the behaviour of a plan as listed in the product list.</summary>
+    /// <param name="behavior">The text Name.am gave; may be absent.</param>
+    /// <returns>The kind of purchase the plan is for, or <see langword="null"/> for a behaviour the plugin does not buy.</returns>
+    public static NameAmPurchaseKind? KindOfBehavior(string? behavior)
+    {
+        if (string.Equals(behavior, RegisterBehavior, StringComparison.OrdinalIgnoreCase))
+        {
+            return NameAmPurchaseKind.Registration;
+        }
+
+        if (string.Equals(behavior, TransferBehavior, StringComparison.OrdinalIgnoreCase))
+        {
+            return NameAmPurchaseKind.Transfer;
+        }
+
+        return string.Equals(behavior, RenewBehavior, StringComparison.OrdinalIgnoreCase) ? NameAmPurchaseKind.Renewal : null;
+    }
+
+    /// <summary>Builds the cart item of a purchase. A renewal is bought on the renew plan, not on the register plan of the same term.</summary>
+    /// <param name="purchase">The purchase.</param>
+    /// <returns>The item for the cart.</returns>
+    public static NameAmPurchaseItemWire ToItem(NameAmPurchase purchase)
+    {
+        var (itemType, behavior) = purchase.Kind switch
+        {
+            NameAmPurchaseKind.Registration => (RegistrationItemType, RegisterBehavior),
+            NameAmPurchaseKind.Transfer => (TransferItemType, TransferBehavior),
+            _ => (RenewalItemType, RenewBehavior),
+        };
+
+        // Name.am takes the same contact for each of the four roles of a domain.
+        var contact = purchase.Contact is null ? null : ToContact(purchase.Contact);
+        var nameServers = purchase.Nameservers.Count == 0 ? null : ToNameServers(purchase.Nameservers);
+
+        return new NameAmPurchaseItemWire(
+            purchase.Domain.Tld,
+            itemType,
+            purchase.Domain.Full,
+            new NameAmPlanWire($"{purchase.Years}_year_{behavior}"),
+            purchase.TransferCode,
+            contact,
+            contact,
+            contact,
+            contact,
+            nameServers);
+    }
+
+    /// <summary>Builds the body of a change of a domain.</summary>
+    /// <param name="change">The change; exactly one of its members is set.</param>
+    /// <returns>The body, which carries only the member that changes.</returns>
+    public static NameAmDomainUpdateWire ToUpdate(NameAmDomainChange change)
+    {
+        var contact = change.Contact is null ? null : ToContact(change.Contact);
+        var nameServers = change.Nameservers is null ? null : ToNameServers(change.Nameservers);
+        var records = change.Zone?
+            .Select(record => new NameAmDnsRecordWire(record.Type, record.Host, record.Value, record.Ttl, CreateRecordAction, record.Priority))
+            .ToList();
+
+        return new NameAmDomainUpdateWire(
+            change.WhoisPrivacy,
+            change.TransferLock,
+            nameServers,
+            records,
+            contact,
+            contact,
+            contact,
+            contact);
+    }
+
+    /// <summary>Builds the contact block of a role.</summary>
+    /// <param name="contact">The contact.</param>
+    /// <returns>The block; an absent organisation or second address line is an empty text, as Name.am expects.</returns>
+    public static NameAmContactWire ToContact(NameAmContact contact)
+    {
+        return new NameAmContactWire(
+            contact.FirstName,
+            contact.LastName,
+            $"{contact.FirstName} {contact.LastName}".Trim(),
+            contact.Organization ?? string.Empty,
+            contact.Email,
+            contact.Phone,
+            contact.Address1,
+            contact.Address2 ?? string.Empty,
+            contact.City,
+            contact.State,
+            contact.PostalCode,
+            contact.Country);
+    }
+
+    /// <summary>Builds the nameserver list.</summary>
+    /// <param name="nameservers">The host names, in order.</param>
+    /// <returns>The list in the shape Name.am expects.</returns>
+    private static List<NameAmNameServerWire> ToNameServers(IReadOnlyList<string> nameservers)
+    {
+        return nameservers.Select(hostname => new NameAmNameServerWire(hostname)).ToList();
+    }
+}

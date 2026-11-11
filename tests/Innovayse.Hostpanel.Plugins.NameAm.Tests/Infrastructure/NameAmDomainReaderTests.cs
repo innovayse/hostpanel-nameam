@@ -1,0 +1,119 @@
+using System.Text.Json;
+using Innovayse.Hostpanel.Plugins.NameAm.Domain;
+using Innovayse.Hostpanel.Plugins.NameAm.Infrastructure.Json;
+
+namespace Innovayse.Hostpanel.Plugins.NameAm.Tests.Infrastructure;
+
+/// <summary>Reading the domain list and the availability answer of Name.am, including the shapes that must not read as "no such domain".</summary>
+public sealed class NameAmDomainReaderTests
+{
+    /// <summary>Finds a domain on a page.</summary>
+    /// <param name="json">The page.</param>
+    /// <param name="name">The domain name.</param>
+    /// <returns>The domain, or <see langword="null"/>.</returns>
+    private static NameAmDomain? Find(string json, string name)
+    {
+        using var document = JsonDocument.Parse(json);
+        return NameAmDomainReader.Find(document.RootElement, name);
+    }
+
+    /// <summary>A domain is found by its label and suffix, whatever the case, and its status, dates, contact and zone are read.</summary>
+    [Fact]
+    public void Find_ReadsTheWholeEntry()
+    {
+        var domain = Find(
+            """
+            {"docs":[
+              {"domain":"other","tld":"am","status":"active"},
+              {"domain":"Example","tld":"AM","status":"Active","registered":"2024-03-15T00:00:00","expiration":"2027-03-15T00:00:00",
+               "registrantContacts":{"firstName":"Ani","lastName":"Hakobyan","zip":"0010"},
+               "records":[{"type":"A","name":"www","content":"192.0.2.1","ttl":300,"priority":null},
+                          {"type":"MX","content":"mail.example.test","ttl":60,"priority":10}]}]}
+            """,
+            "example.am")!;
+
+        domain.IsActive.Should().BeTrue();
+        domain.RegisteredAt.Should().Be(new DateTimeOffset(2024, 3, 15, 0, 0, 0, TimeSpan.Zero));
+        domain.ExpiresAt.Should().Be(new DateTimeOffset(2027, 3, 15, 0, 0, 0, TimeSpan.Zero));
+        domain.Registrant!.PostalCode.Should().Be("0010");
+        domain.HasUnreadableRecords.Should().BeFalse();
+        domain.Zone.Records.Select(record => (record.Type, record.Host, record.Value, record.Ttl, record.Priority))
+            .Should().Equal(("A", "www", "192.0.2.1", 300, (int?)null), ("MX", "@", "mail.example.test", 60, (int?)10));
+    }
+
+    /// <summary>A domain that is not on the page is not found, and a pending one is not active.</summary>
+    [Fact]
+    public void Find_ReturnsNullForAnotherDomain_AndReadsPendingAsNotActive()
+    {
+        Find("""{"docs":[{"domain":"other","tld":"am"}]}""", "example.am").Should().BeNull();
+        Find("""{"docs":[{"domain":"example","tld":"am","status":"pending","records":[]}]}""", "example.am")!.IsActive.Should().BeFalse();
+    }
+
+    /// <summary>Dates that cannot be read are absent, never a guess.</summary>
+    [Fact]
+    public void Find_WithUnreadableDates_ReadsThemAsAbsent()
+    {
+        var domain = Find("""{"docs":[{"domain":"example","tld":"am","registered":"soon","expiration":7,"records":[]}]}""", "example.am")!;
+
+        domain.RegisteredAt.Should().BeNull();
+        domain.ExpiresAt.Should().BeNull();
+    }
+
+    /// <summary>A record that cannot be read, or a list of records that is absent, marks the zone as unreadable.</summary>
+    /// <param name="records">The text that follows the label and suffix in the entry: a records member, or empty to leave it out.</param>
+    [Theory]
+    [InlineData(",\"records\":[{\"type\":\"A\",\"name\":\"www\"}]")]
+    [InlineData(",\"records\":[{\"type\":\"A\",\"content\":\"192.0.2.1\",\"ttl\":\"soon\"}]")]
+    [InlineData(",\"records\":[{\"type\":\"MX\",\"content\":\"mail\",\"priority\":\"ten\"}]")]
+    [InlineData(",\"records\":[7]")]
+    [InlineData(",\"records\":{}")]
+    [InlineData("")]
+    public void Find_WithAZoneItCannotReadSafely_MarksItUnreadable(string records)
+    {
+        var json = "{\"docs\":[{\"domain\":\"example\",\"tld\":\"am\"" + records + "}]}";
+
+        Find(json, "example.am")!.HasUnreadableRecords.Should().BeTrue();
+    }
+
+    /// <summary>A page that is not a list of domains is not read as "no such domain".</summary>
+    /// <param name="json">The page.</param>
+    [Theory]
+    [InlineData("[]")]
+    [InlineData("{}")]
+    [InlineData("""{"docs":{}}""")]
+    [InlineData("7")]
+    public void Find_WithAPageThatIsNotTheApi_Throws(string json)
+    {
+        var act = () => Find(json, "example.am");
+
+        act.Should().Throw<InvalidOperationException>();
+    }
+
+    /// <summary>The next page is known from the flag, or from the page count when there is no flag, and a list without paging is one page.</summary>
+    /// <param name="json">The page.</param>
+    /// <param name="page">The page that was read.</param>
+    /// <param name="expected">Whether another page follows.</param>
+    [Theory]
+    [InlineData("""{"hasNextPage":true,"totalPages":1}""", 1, true)]
+    [InlineData("""{"hasNextPage":false,"totalPages":5}""", 1, false)]
+    [InlineData("""{"totalPages":3}""", 2, true)]
+    [InlineData("""{"totalPages":3}""", 3, false)]
+    [InlineData("""{"docs":[]}""", 1, false)]
+    [InlineData("[]", 1, false)]
+    public void HasNextPage_ReadsTheFlagThenTheCount(string json, int page, bool expected)
+    {
+        using var document = JsonDocument.Parse(json);
+
+        NameAmDomainReader.HasNextPage(document.RootElement, page).Should().Be(expected);
+    }
+
+    /// <summary>The availability answer is read for the name asked about, and a name it does not mention is not available.</summary>
+    [Fact]
+    public void ReadAvailability_ReadsTheAnswerForTheName()
+    {
+        using var document = JsonDocument.Parse("""[{"domain":"other.am","available":true},{"domain":"Example.am","available":true}]""");
+
+        NameAmDomainReader.ReadAvailability(document.RootElement, "example.am").Should().BeTrue();
+        NameAmDomainReader.ReadAvailability(document.RootElement, "third.am").Should().BeFalse();
+    }
+}

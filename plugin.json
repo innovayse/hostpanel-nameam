@@ -1,0 +1,87 @@
+{
+  "manifestVersion": 2,
+  "id": "nameam",
+  "name": "Name.am",
+  "version": "1.0.0",
+  "author": "Innovayse",
+  "description": "Domain registrar for Armenian domains through Name.am: availability, registration, transfer, renewal, nameservers, contacts, DNS records, prices and WHOIS.",
+  "type": "Registrar",
+  "category": "Domain Registrars",
+  "color": "#0086ff",
+  "tags": ["domains", "registrar", "name-am", "armenia", "whois"],
+  "icon": "assets/icon.svg",
+  "entryPoint": "Innovayse.Hostpanel.Plugins.NameAm.Application.NameAmRegistrarPlugin",
+  "sdkVersion": "1.0",
+  "license": "AGPL-3.0",
+  "minHostVersion": "0.4.0",
+  "permissions": [],
+  "documentationUrl": "https://github.com/innovayse/hostpanel-nameam#readme",
+  "supportUrl": "https://github.com/innovayse/hostpanel-nameam/issues",
+  "showInIntegrations": true,
+  "integrationsCategory": "Domain Registrars",
+  "capabilities": ["registrarOperations", "registrarWhois"],
+  "settings": [
+    {
+      "key": "email",
+      "label": "setting.email",
+      "type": "text",
+      "required": true,
+      "description": "setting.email.help"
+    },
+    {
+      "key": "password",
+      "label": "setting.password",
+      "type": "secret",
+      "required": true,
+      "description": "setting.password.help"
+    },
+    {
+      "key": "api_url",
+      "label": "setting.apiUrl",
+      "type": "url",
+      "required": false,
+      "description": "setting.apiUrl.help",
+      "placeholder": "https://api.name.am"
+    },
+    {
+      "key": "test_mode",
+      "label": "setting.testMode",
+      "type": "boolean",
+      "required": false,
+      "description": "setting.testMode.help",
+      "default": "false"
+    }
+  ],
+  "locales": {
+    "en": {
+      "setting.email": "Account e-mail",
+      "setting.email.help": "The e-mail address of your Name.am reseller account.",
+      "setting.password": "Account password",
+      "setting.password.help": "The password of the reseller account. It is stored encrypted.",
+      "setting.apiUrl": "API address",
+      "setting.apiUrl.help": "Leave empty for the public Name.am API (https://api.name.am). Only https addresses are accepted.",
+      "setting.testMode": "Test mode",
+      "setting.testMode.help": "Sends every request in test mode, so no real domain is bought."
+    },
+    "ru": {
+      "setting.email": "E-mail аккаунта",
+      "setting.email.help": "Адрес электронной почты вашего реселлерского аккаунта Name.am.",
+      "setting.password": "Пароль аккаунта",
+      "setting.password.help": "Пароль реселлерского аккаунта. Хранится в зашифрованном виде.",
+      "setting.apiUrl": "Адрес API",
+      "setting.apiUrl.help": "Оставьте пустым для публичного API Name.am (https://api.name.am). Принимаются только адреса https.",
+      "setting.testMode": "Тестовый режим",
+      "setting.testMode.help": "Все запросы отправляются в тестовом режиме, реальные домены не покупаются."
+    },
+    "hy": {
+      "setting.email": "Հաշվի էլ. փոստ",
+      "setting.email.help": "Ձեր Name.am ռեսելերի հաշվի էլ. փոստի հասցեն։",
+      "setting.password": "Հաշվի գաղտնաբառ",
+      "setting.password.help": "Ռեսելերի հաշվի գաղտնաբառը։ Պահվում է գաղտնագրված։",
+      "setting.apiUrl": "API-ի հասցե",
+      "setting.apiUrl.help": "Թողեք դատարկ՝ Name.am-ի հանրային API-ի համար (https://api.name.am)։ Ընդունվում են միայն https հասցեներ։",
+      "setting.testMode": "Թեստային ռեժիմ",
+      "setting.testMode.help": "Բոլոր հարցումները ուղարկվում են թեստային ռեժիմով, իրական դոմեններ չեն գնվում։"
+    }
+  }
+}

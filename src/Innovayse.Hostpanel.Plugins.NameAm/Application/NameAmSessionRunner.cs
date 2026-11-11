@@ -1,0 +1,100 @@
+using Hostpanel.Sdk.Plugins.Enums;
+using Hostpanel.Sdk.Plugins.Provisioning;
+using Hostpanel.Sdk.Plugins.Registrar;
+using Innovayse.Hostpanel.Plugins.NameAm.Application.Interfaces;
+using Innovayse.Hostpanel.Plugins.NameAm.Domain;
+using Microsoft.Extensions.Logging;
+
+namespace Innovayse.Hostpanel.Plugins.NameAm.Application;
+
+/// <summary>
+/// Opens the session every operation needs: it builds the connection from the account the host sent and signs in. An
+/// account that is not complete, or that Name.am rejects, is a refusal with no request sent for the operation itself, and a
+/// purchase or a change is never answered as done without Name.am doing it.
+/// </summary>
+internal sealed class NameAmSessionRunner
+{
+    /// <summary>The door to the Name.am API.</summary>
+    private readonly INameAmApi _api;
+
+    /// <summary>Structured logger; it is given no account, address or domain.</summary>
+    private readonly ILogger _logger;
+
+    /// <summary>Initializes a new instance of the <see cref="NameAmSessionRunner"/> class.</summary>
+    /// <param name="api">The door to the Name.am API.</param>
+    /// <param name="logger">Structured logger.</param>
+    public NameAmSessionRunner(INameAmApi api, ILogger logger)
+    {
+        _api = api;
+        _logger = logger;
+    }
+
+    /// <summary>Signs in and runs the requests of one operation.</summary>
+    /// <typeparam name="TResult">The result type of the operation.</typeparam>
+    /// <param name="registrar">The account the host sent with the operation.</param>
+    /// <param name="work">The requests of the operation, run only with a signed in session.</param>
+    /// <param name="refuse">Builds the result of a refusal from its reason.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The result of <paramref name="work"/>, or the refusal built by <paramref name="refuse"/> with <see cref="RegistrarRefusalReason.AccessDenied"/> when the account is incomplete or rejected.</returns>
+    public async Task<TResult> RunAsync<TResult>(
+        RegistrarConnection registrar,
+        Func<INameAmSession, Task<TResult>> work,
+        Func<RegistrarRefusalReason, TResult> refuse,
+        CancellationToken ct)
+    {
+        var connection = Connect(registrar);
+        if (connection is null)
+        {
+            _logger.LogWarning("The Name.am account is not configured; nothing was sent.");
+            return refuse(RegistrarRefusalReason.AccessDenied);
+        }
+
+        var session = await _api.SignInAsync(connection, ct);
+        if (session is null)
+        {
+            _logger.LogWarning("Name.am rejected the account.");
+            return refuse(RegistrarRefusalReason.AccessDenied);
+        }
+
+        return await work(session);
+    }
+
+    /// <summary>Checks that the host can sign in to Name.am with the saved account. Unlike every other operation it answers instead of throwing when Name.am cannot be reached.</summary>
+    /// <param name="registrar">The account to test.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The outcome of the test; Name.am states no version and no count, so the result has neither.</returns>
+    public async Task<PanelConnectionTestResult> TestConnectionAsync(RegistrarConnection registrar, CancellationToken ct)
+    {
+        var connection = Connect(registrar);
+        if (connection is null)
+        {
+            return PanelConnectionTestResult.Failed(PanelConnectionOutcome.NotConfigured);
+        }
+
+        try
+        {
+            var session = await _api.SignInAsync(connection, ct);
+            if (session is not null)
+            {
+                return PanelConnectionTestResult.Connected(null, null);
+            }
+
+            _logger.LogWarning("Name.am rejected the account in the connection test.");
+            return PanelConnectionTestResult.Failed(PanelConnectionOutcome.AuthenticationFailed);
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested)
+        {
+            // The exception type only: its text could name the address, and the text of Name.am never reaches a log.
+            _logger.LogWarning("The Name.am connection test failed ({ErrorType}).", ex.GetType().Name);
+            return PanelConnectionTestResult.Failed(PanelConnectionOutcome.Unreachable);
+        }
+    }
+
+    /// <summary>Builds the connection from the account of the host.</summary>
+    /// <param name="registrar">The account the host sent.</param>
+    /// <returns>The connection, or <see langword="null"/> when the account is not complete or its address is not an https address.</returns>
+    private static NameAmConnection? Connect(RegistrarConnection registrar)
+    {
+        return NameAmConnection.Create(registrar.AccountName, registrar.ApiKey, registrar.ApiUrl, registrar.TestMode);
+    }
+}
