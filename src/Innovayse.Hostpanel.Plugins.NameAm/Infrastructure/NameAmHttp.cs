@@ -99,7 +99,7 @@ internal sealed class NameAmHttp
 
     /// <summary>Works out how much of the deadline of the call is left.</summary>
     /// <param name="started">The timestamp of the clock when the call began.</param>
-    /// <returns>The time left, never less than one tick, so a spent deadline fails the next step as a timeout.</returns>
+    /// <returns>The time left, at least one tick, so a spent deadline fails the next step as a timeout.</returns>
     private TimeSpan Remaining(long started)
     {
         var left = _deadline - _time.GetElapsedTime(started);
