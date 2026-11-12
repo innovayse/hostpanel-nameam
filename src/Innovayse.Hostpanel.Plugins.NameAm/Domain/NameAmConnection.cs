@@ -1,4 +1,5 @@
 using System.Text;
+using Hostpanel.Sdk.Plugins.Diagnostics;
 
 namespace Innovayse.Hostpanel.Plugins.NameAm.Domain;
 
@@ -23,8 +24,8 @@ public sealed record NameAmConnection(string Email, string Password, string ApiU
     /// <returns>Always <see langword="true"/>: members are written.</returns>
     private bool PrintMembers(StringBuilder builder)
     {
-        builder.Append("Email = ").Append(NameAmMask.Text);
-        builder.Append(", Password = ").Append(NameAmMask.Text);
+        builder.Append("Email = ").Append(SecretMask.Text);
+        builder.Append(", Password = ").Append(SecretMask.Text);
         builder.Append(", ApiUrl = ").Append(ApiUrl);
         builder.Append(", TestMode = ").Append(TestMode);
         return true;

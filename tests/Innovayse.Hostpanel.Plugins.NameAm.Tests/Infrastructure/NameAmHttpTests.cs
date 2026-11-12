@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Mime;
+using Hostpanel.Sdk.Plugins.Http;
 using Innovayse.Hostpanel.Plugins.NameAm.Domain;
 using Innovayse.Hostpanel.Plugins.NameAm.Domain.Enums;
 using Innovayse.Hostpanel.Plugins.NameAm.Infrastructure;
@@ -288,5 +289,18 @@ public sealed class NameAmHttpTests
         await http.SendAsync(HttpMethod.Get, Url, null, null, CancellationToken.None);
 
         seen.Should().Equal(("Bearer token-1", MediaTypeNames.Application.Json), ((string?)null, (string?)null));
+    }
+
+    /// <summary>
+    /// The transport the plugin sends through does not follow a redirect, which is the rule of the SDK's contract, so
+    /// a token is never sent on to the address an answer names.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task Transport_RedirectAnswer_IsNotFollowed()
+    {
+        using var handler = new SocketsHttpHandler { AllowAutoRedirect = false };
+
+        await PluginHttpContract.AssertRedirectIsNotFollowedAsync(new StubNameAmTransport(handler).CreateClient);
     }
 }

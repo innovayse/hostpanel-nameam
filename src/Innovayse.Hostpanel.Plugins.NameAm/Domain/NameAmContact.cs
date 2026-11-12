@@ -1,4 +1,5 @@
 using System.Text;
+using Hostpanel.Sdk.Plugins.Diagnostics;
 
 namespace Innovayse.Hostpanel.Plugins.NameAm.Domain;
 
@@ -54,16 +55,16 @@ public sealed record NameAmContact(
     /// <returns>Always <see langword="true"/>: members are written.</returns>
     private bool PrintMembers(StringBuilder builder)
     {
-        builder.Append("FirstName = ").Append(NameAmMask.Text);
-        builder.Append(", LastName = ").Append(NameAmMask.Text);
-        builder.Append(", Organization = ").Append(Organization is null ? "null" : NameAmMask.Text);
-        builder.Append(", Email = ").Append(NameAmMask.Text);
-        builder.Append(", Phone = ").Append(NameAmMask.Text);
-        builder.Append(", Address1 = ").Append(NameAmMask.Text);
-        builder.Append(", Address2 = ").Append(Address2 is null ? "null" : NameAmMask.Text);
-        builder.Append(", City = ").Append(NameAmMask.Text);
-        builder.Append(", State = ").Append(NameAmMask.Text);
-        builder.Append(", PostalCode = ").Append(NameAmMask.Text);
+        builder.Append("FirstName = ").Append(SecretMask.Text);
+        builder.Append(", LastName = ").Append(SecretMask.Text);
+        builder.Append(", Organization = ").Append(Organization is null ? "null" : SecretMask.Text);
+        builder.Append(", Email = ").Append(SecretMask.Text);
+        builder.Append(", Phone = ").Append(SecretMask.Text);
+        builder.Append(", Address1 = ").Append(SecretMask.Text);
+        builder.Append(", Address2 = ").Append(Address2 is null ? "null" : SecretMask.Text);
+        builder.Append(", City = ").Append(SecretMask.Text);
+        builder.Append(", State = ").Append(SecretMask.Text);
+        builder.Append(", PostalCode = ").Append(SecretMask.Text);
         builder.Append(", Country = ").Append(Country);
         return true;
     }

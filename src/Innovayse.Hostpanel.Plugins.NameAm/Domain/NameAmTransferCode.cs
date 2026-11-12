@@ -1,4 +1,5 @@
 using System.Text;
+using Hostpanel.Sdk.Plugins.Diagnostics;
 using Innovayse.Hostpanel.Plugins.NameAm.Domain.Enums;
 
 namespace Innovayse.Hostpanel.Plugins.NameAm.Domain;
@@ -19,7 +20,7 @@ public sealed record NameAmTransferCode(NameAmLookupOutcome Outcome, string? Cod
     private bool PrintMembers(StringBuilder builder)
     {
         builder.Append("Outcome = ").Append(Outcome);
-        builder.Append(", Code = ").Append(Code is null ? "null" : NameAmMask.Text);
+        builder.Append(", Code = ").Append(Code is null ? "null" : SecretMask.Text);
         return true;
     }
 }
