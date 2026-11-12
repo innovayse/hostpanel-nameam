@@ -3,7 +3,7 @@ namespace Innovayse.Hostpanel.Plugins.NameAm.Infrastructure.Enums;
 /// <summary>
 /// What an HTTP status of Name.am means for the plugin. The values start at 1 and 0 is not valid.
 /// </summary>
-internal enum NameAmStatusClass
+public enum NameAmStatusClass
 {
     /// <summary>The call was accepted (2xx).</summary>
     Success = 1,
