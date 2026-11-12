@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Innovayse.Hostpanel.Plugins.NameAm.Tests</RootNamespace>
+    <AssemblyName>Innovayse.Hostpanel.Plugins.NameAm.Tests</AssemblyName>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <PackageReference Include="FluentAssertions" />
+    <PackageReference Include="Microsoft.Extensions.Configuration" />
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!--
+      No host fixture and no web server: the panel is stood in for by an in-process message handler behind the
+      transport.
+    -->
+    <ProjectReference
+      Include="..\..\src\Innovayse.Hostpanel.Plugins.NameAm\Innovayse.Hostpanel.Plugins.NameAm.csproj" />
+  </ItemGroup>
+</Project>

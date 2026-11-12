@@ -1,0 +1,55 @@
+using Innovayse.Hostpanel.Plugins.NameAm.Application;
+using Innovayse.Hostpanel.Plugins.NameAm.Infrastructure.Configuration;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Time.Testing;
+
+namespace Innovayse.Hostpanel.Plugins.NameAm.Tests.Fixtures;
+
+/// <summary>
+/// The real plugin wired to the real Name.am client, with the host's transport replaced by the stand-in Name.am or a
+/// handler a test scripts: the only thing faked is the HTTP boundary. It also holds the recorded log so a test can
+/// prove what never reaches it, and the clock the deadline of a call runs on.
+/// </summary>
+public sealed class NameAmHarness
+{
+    /// <summary>Initializes a new instance of the <see cref="NameAmHarness"/> class over the stand-in.</summary>
+    public NameAmHarness()
+        : this(null)
+    {
+    }
+
+    /// <summary>Initializes a new instance of the <see cref="NameAmHarness"/> class.</summary>
+    /// <param name="handler">The handler the transport sends to, or <see langword="null"/> for the stand-in.</param>
+    private NameAmHarness(HttpMessageHandler? handler)
+    {
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>()).Build();
+        Plugin = new NameAmRegistrarPlugin(
+            configuration,
+            new TypedLogger(Log),
+            new StubNameAmTransport(handler ?? Server),
+            NameAmLimits.ResponseDeadline,
+            Time);
+    }
+
+    /// <summary>
+    /// Gets the stand-in Name.am: arrange the account's domains, script its failures and read the requests it received.
+    /// </summary>
+    public StubNameAmServer Server { get; } = new();
+
+    /// <summary>Gets the clock of the call deadline; a test that never moves it never times out.</summary>
+    public FakeTimeProvider Time { get; } = new();
+
+    /// <summary>Gets the log the plugin wrote.</summary>
+    public CapturingLogger Log { get; } = new();
+
+    /// <summary>Gets the plugin under test.</summary>
+    public NameAmRegistrarPlugin Plugin { get; }
+
+    /// <summary>Builds a harness whose transport sends to a handler a test scripts, not to the stand-in.</summary>
+    /// <param name="handler">The handler the transport sends to.</param>
+    /// <returns>The harness.</returns>
+    public static NameAmHarness Over(HttpMessageHandler handler)
+    {
+        return new NameAmHarness(handler);
+    }
+}
