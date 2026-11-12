@@ -337,9 +337,9 @@ public sealed class NameAmDomainTests
 
         result.Value.Present().FirstName.Should().Be("Ani");
         result.Value.Present().Organization.Should().BeNull();
-        result.Value.Address2.Should().BeNull();
-        result.Value.PostalCode.Should().Be("0010");
-        result.Value.Phone.Should().BeEmpty();
+        result.Value.Present().Address2.Should().BeNull();
+        result.Value.Present().PostalCode.Should().Be("0010");
+        result.Value.Present().Phone.Should().BeEmpty();
     }
 
     /// <summary>A domain with no contact block, and a domain that is not held, are both not found.</summary>
@@ -410,9 +410,9 @@ public sealed class NameAmDomainTests
         var organisation = await harness.Plugin.GetWhoisAsync(Whois(NameAmSamples.DomainName), Ct);
 
         person.Value.Present().Registrant.Should().Be("Ani Hakobyan");
-        person.Value.Registrar.Should().Be("Name.am");
-        person.Value.CreatedAt.Should().Be(new DateTimeOffset(2024, 3, 15, 0, 0, 0, TimeSpan.Zero));
-        person.Value.ExpiresAt.Should().Be(new DateTimeOffset(2027, 3, 15, 0, 0, 0, TimeSpan.Zero));
+        person.Value.Present().Registrar.Should().Be("Name.am");
+        person.Value.Present().CreatedAt.Should().Be(new DateTimeOffset(2024, 3, 15, 0, 0, 0, TimeSpan.Zero));
+        person.Value.Present().ExpiresAt.Should().Be(new DateTimeOffset(2027, 3, 15, 0, 0, 0, TimeSpan.Zero));
         organisation.Value.Present().Registrant.Should().Be("Example LLC");
     }
 

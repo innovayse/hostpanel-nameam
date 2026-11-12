@@ -210,7 +210,7 @@ public sealed class NameAmOrderTests
         var result = await harness.Plugin.RegisterAsync(NameAmSamples.Register(testMode), CancellationToken.None);
 
         result.Value.Present().RequiresPolling.Should().Be(polls);
-        result.Value.ExpiresAt.Should().BeNull("the purchase answer carries no expiry and none is invented");
+        result.Value.Present().ExpiresAt.Should().BeNull("the purchase answer carries no expiry and none is invented");
     }
 
     /// <summary>
@@ -275,7 +275,7 @@ public sealed class NameAmOrderTests
 
         result.Outcome.Should().Be(PanelOperationOutcome.AlreadyApplied);
         result.Value.Present().RegistrarRef.Should().Be(NameAmSamples.DomainName);
-        result.Value.RequiresPolling.Should().BeTrue();
+        result.Value.Present().RequiresPolling.Should().BeTrue();
     }
 
     /// <summary>
@@ -513,7 +513,7 @@ public sealed class NameAmOrderTests
 
         result.Outcome.Should().Be(PanelOperationOutcome.Succeeded);
         result.Value.Present().ExpiresAt.Should().BeNull();
-        result.Value.RequiresPolling.Should().BeFalse();
+        result.Value.Present().RequiresPolling.Should().BeFalse();
         var item = harness.Server.Purchases.Should().ContainSingle().Which;
         ((string?)item["type"]).Should().Be("domain_renew");
         ((string?)item["plan"].Present()["_id"]).Should().Be("2_year_renew");
@@ -693,9 +693,9 @@ public sealed class NameAmOrderTests
         var live = await harness.Plugin.CheckDomainActiveAsync(NameAmSamples.DomainContext(), CancellationToken.None);
 
         pending.Value.Present().RequiresPolling.Should().BeTrue();
-        pending.Value.ExpiresAt.Should().BeNull();
+        pending.Value.Present().ExpiresAt.Should().BeNull();
         live.Value.Present().RequiresPolling.Should().BeFalse();
-        live.Value.ExpiresAt.Should().Be(new DateTimeOffset(2031, 3, 15, 0, 0, 0, TimeSpan.Zero));
+        live.Value.Present().ExpiresAt.Should().Be(new DateTimeOffset(2031, 3, 15, 0, 0, 0, TimeSpan.Zero));
     }
 
     /// <summary>A live domain without a readable expiry reports none, and no date is invented.</summary>
@@ -709,7 +709,7 @@ public sealed class NameAmOrderTests
         var result = await harness.Plugin.CheckDomainActiveAsync(NameAmSamples.DomainContext(), CancellationToken.None);
 
         result.Value.Present().RequiresPolling.Should().BeFalse();
-        result.Value.ExpiresAt.Should().BeNull();
+        result.Value.Present().ExpiresAt.Should().BeNull();
     }
 
     /// <summary>
