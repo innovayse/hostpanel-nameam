@@ -6,6 +6,11 @@ All notable changes to this plugin are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The exception doc of `NameAmHttp.ReadBodyAsync` is one sentence again.
+- The README states that a renewal throws `DomainShowsNoExpiry` when Name.am lists no expiry for a domain the host holds one for, and that the host transport must not follow redirects, because the plugin can only reject an answer after one.
+
 ## [1.0.0]
 
 First release as a separate plugin, moved out of the Hostpanel host.

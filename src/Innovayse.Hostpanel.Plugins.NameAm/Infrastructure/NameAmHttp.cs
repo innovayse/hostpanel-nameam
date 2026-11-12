@@ -146,8 +146,9 @@ internal sealed class NameAmHttp
     /// <param name="content">The content of the answer.</param>
     /// <param name="ct">The token that carries the deadline.</param>
     /// <returns>The body as text.</returns>
-    /// <exception cref="NameAmUnexpectedReplyException">The body is longer than the limit, or is announced
-    /// so.</exception>
+    /// <exception cref="NameAmUnexpectedReplyException">
+    /// The body is longer than the limit, or is announced to be longer.
+    /// </exception>
     private static async Task<string> ReadBodyAsync(HttpContent content, CancellationToken ct)
     {
         if (content.Headers.ContentLength > NameAmLimits.MaxResponseBytes)
