@@ -16,52 +16,52 @@ public sealed class NameAmStatusesTests
     /// refuse the request, and a wrong route (405, 410, 415) is never taken for a refusal.
     /// </summary>
     /// <param name="status">The status.</param>
-    /// <param name="expected">The expected class.</param>
+    /// <param name="expected">The name of the expected class.</param>
     [Theory]
-    [InlineData(HttpStatusCode.OK, NameAmStatusClass.Success)]
-    [InlineData(HttpStatusCode.Created, NameAmStatusClass.Success)]
-    [InlineData(HttpStatusCode.NoContent, NameAmStatusClass.Success)]
-    [InlineData(HttpStatusCode.Unauthorized, NameAmStatusClass.AccessDenied)]
-    [InlineData(HttpStatusCode.Forbidden, NameAmStatusClass.AccessDenied)]
-    [InlineData(HttpStatusCode.PaymentRequired, NameAmStatusClass.PaymentRequired)]
-    [InlineData(HttpStatusCode.NotFound, NameAmStatusClass.NotFound)]
-    [InlineData(HttpStatusCode.Conflict, NameAmStatusClass.Conflict)]
-    [InlineData(HttpStatusCode.BadRequest, NameAmStatusClass.Rejected)]
-    [InlineData(HttpStatusCode.UnprocessableEntity, NameAmStatusClass.Rejected)]
-    [InlineData(HttpStatusCode.TooManyRequests, NameAmStatusClass.RateLimited)]
-    [InlineData(HttpStatusCode.RequestTimeout, NameAmStatusClass.TimedOut)]
-    [InlineData(HttpStatusCode.InternalServerError, NameAmStatusClass.ServerError)]
-    [InlineData(HttpStatusCode.BadGateway, NameAmStatusClass.ServerError)]
-    [InlineData(HttpStatusCode.MethodNotAllowed, NameAmStatusClass.NotUnderstood)]
-    [InlineData(HttpStatusCode.Gone, NameAmStatusClass.NotUnderstood)]
-    [InlineData(HttpStatusCode.UnsupportedMediaType, NameAmStatusClass.NotUnderstood)]
-    [InlineData(HttpStatusCode.NotAcceptable, NameAmStatusClass.NotUnderstood)]
-    [InlineData(HttpStatusCode.MovedPermanently, NameAmStatusClass.NotUnderstood)]
-    [InlineData(HttpStatusCode.Continue, NameAmStatusClass.NotUnderstood)]
-    public void Classify_GivesEveryStatusItsClass(HttpStatusCode status, NameAmStatusClass expected)
+    [InlineData(HttpStatusCode.OK, nameof(NameAmStatusClass.Success))]
+    [InlineData(HttpStatusCode.Created, nameof(NameAmStatusClass.Success))]
+    [InlineData(HttpStatusCode.NoContent, nameof(NameAmStatusClass.Success))]
+    [InlineData(HttpStatusCode.Unauthorized, nameof(NameAmStatusClass.AccessDenied))]
+    [InlineData(HttpStatusCode.Forbidden, nameof(NameAmStatusClass.AccessDenied))]
+    [InlineData(HttpStatusCode.PaymentRequired, nameof(NameAmStatusClass.PaymentRequired))]
+    [InlineData(HttpStatusCode.NotFound, nameof(NameAmStatusClass.NotFound))]
+    [InlineData(HttpStatusCode.Conflict, nameof(NameAmStatusClass.Conflict))]
+    [InlineData(HttpStatusCode.BadRequest, nameof(NameAmStatusClass.Rejected))]
+    [InlineData(HttpStatusCode.UnprocessableEntity, nameof(NameAmStatusClass.Rejected))]
+    [InlineData(HttpStatusCode.TooManyRequests, nameof(NameAmStatusClass.RateLimited))]
+    [InlineData(HttpStatusCode.RequestTimeout, nameof(NameAmStatusClass.TimedOut))]
+    [InlineData(HttpStatusCode.InternalServerError, nameof(NameAmStatusClass.ServerError))]
+    [InlineData(HttpStatusCode.BadGateway, nameof(NameAmStatusClass.ServerError))]
+    [InlineData(HttpStatusCode.MethodNotAllowed, nameof(NameAmStatusClass.NotUnderstood))]
+    [InlineData(HttpStatusCode.Gone, nameof(NameAmStatusClass.NotUnderstood))]
+    [InlineData(HttpStatusCode.UnsupportedMediaType, nameof(NameAmStatusClass.NotUnderstood))]
+    [InlineData(HttpStatusCode.NotAcceptable, nameof(NameAmStatusClass.NotUnderstood))]
+    [InlineData(HttpStatusCode.MovedPermanently, nameof(NameAmStatusClass.NotUnderstood))]
+    [InlineData(HttpStatusCode.Continue, nameof(NameAmStatusClass.NotUnderstood))]
+    public void Classify_GivesEveryStatusItsClass(HttpStatusCode status, string expected)
     {
-        NameAmStatuses.Classify(status).Should().Be(expected);
+        NameAmStatuses.Classify(status).Should().Be(Enum.Parse<NameAmStatusClass>(expected));
     }
 
     /// <summary>Only a rate limit, a request timeout and a server error leave the result of a call unknown.</summary>
-    /// <param name="statusClass">The class.</param>
+    /// <param name="statusClass">The name of the class.</param>
     /// <param name="expected">The expected kind, or <see langword="null"/> for a class that is an answer.</param>
     [Theory]
-    [InlineData(NameAmStatusClass.RateLimited, NameAmUnavailableKind.RateLimited)]
-    [InlineData(NameAmStatusClass.TimedOut, NameAmUnavailableKind.Timeout)]
-    [InlineData(NameAmStatusClass.ServerError, NameAmUnavailableKind.ServerError)]
-    [InlineData(NameAmStatusClass.Success, null)]
-    [InlineData(NameAmStatusClass.AccessDenied, null)]
-    [InlineData(NameAmStatusClass.PaymentRequired, null)]
-    [InlineData(NameAmStatusClass.NotFound, null)]
-    [InlineData(NameAmStatusClass.Conflict, null)]
-    [InlineData(NameAmStatusClass.Rejected, null)]
-    [InlineData(NameAmStatusClass.NotUnderstood, null)]
+    [InlineData(nameof(NameAmStatusClass.RateLimited), NameAmUnavailableKind.RateLimited)]
+    [InlineData(nameof(NameAmStatusClass.TimedOut), NameAmUnavailableKind.Timeout)]
+    [InlineData(nameof(NameAmStatusClass.ServerError), NameAmUnavailableKind.ServerError)]
+    [InlineData(nameof(NameAmStatusClass.Success), null)]
+    [InlineData(nameof(NameAmStatusClass.AccessDenied), null)]
+    [InlineData(nameof(NameAmStatusClass.PaymentRequired), null)]
+    [InlineData(nameof(NameAmStatusClass.NotFound), null)]
+    [InlineData(nameof(NameAmStatusClass.Conflict), null)]
+    [InlineData(nameof(NameAmStatusClass.Rejected), null)]
+    [InlineData(nameof(NameAmStatusClass.NotUnderstood), null)]
     public void UnavailableKind_NamesOnlyTheClassesThatLeaveTheResultUnknown(
-        NameAmStatusClass statusClass,
+        string statusClass,
         NameAmUnavailableKind? expected)
     {
-        NameAmStatuses.UnavailableKind(statusClass).Should().Be(expected);
+        NameAmStatuses.UnavailableKind(Enum.Parse<NameAmStatusClass>(statusClass)).Should().Be(expected);
     }
 
     /// <summary>A class the classifier does not know is a fault, not an answer.</summary>
