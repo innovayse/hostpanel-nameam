@@ -1,57 +1,43 @@
 using System.Text.Json;
 using Innovayse.Hostpanel.Plugins.NameAm.Domain;
+using Innovayse.Hostpanel.Plugins.NameAm.Domain.Enums;
 
 namespace Innovayse.Hostpanel.Plugins.NameAm.Infrastructure.Json;
 
 /// <summary>
-/// Reads the domain list of the account and the availability answer. A body that is
-/// not the shape Name.am documents raises an exception instead of reading as "no
-/// such domain": a domain wrongly reported missing would be bought a second time.
+/// Reads the domain list of the account and the availability answer. A body that is not the shape Name.am documents
+/// raises an exception instead of reading as "no such domain": a domain wrongly reported missing would be bought a
+/// second time.
 /// </summary>
 internal static class NameAmDomainReader
 {
     /// <summary>The status Name.am reports for a domain that is live.</summary>
     private const string ActiveStatus = "active";
 
-    /// <summary>The member of a list page that holds the domains.</summary>
-    private const string DocsMember = "docs";
-
-    /// <summary>The member of a domain that holds its zone.</summary>
-    private const string RecordsMember = "records";
-
-    /// <summary>The member of a domain that holds the registrant contact.</summary>
-    private const string RegistrantMember = "registrantContacts";
-
-    /// <summary>The member of a list page that says whether another page follows.</summary>
-    private const string HasNextPageMember = "hasNextPage";
-
-    /// <summary>The member of a list page that counts the pages.</summary>
-    private const string TotalPagesMember = "totalPages";
-
     /// <summary>Finds a domain on one page of the domain list.</summary>
     /// <param name="root">The root element of the page.</param>
     /// <param name="domainName">The fully qualified domain name.</param>
     /// <returns>The domain, or <see langword="null"/> when this page does not list it.</returns>
-    /// <exception cref="InvalidOperationException">The page is not a list of domains.</exception>
+    /// <exception cref="NameAmUnexpectedReplyException">The page is not a list of domains.</exception>
     public static NameAmDomain? Find(JsonElement root, string domainName)
     {
         if (root.ValueKind != JsonValueKind.Object
-            || !root.TryGetProperty(DocsMember, out var docs)
+            || !root.TryGetProperty(NameAmMembers.Docs, out var docs)
             || docs.ValueKind != JsonValueKind.Array)
         {
-            throw new InvalidOperationException(NameAmJson.NotApi);
+            throw new NameAmUnexpectedReplyException(NameAmUnexpectedKind.NotApi);
         }
 
         foreach (var item in docs.EnumerateArray())
         {
             // The list may name just the first label in "domain" and the suffix in "tld".
-            var label = NameAmJson.ReadString(item, "domain");
+            var label = NameAmJson.ReadString(item, NameAmMembers.Domain);
             if (label is null)
             {
                 continue;
             }
 
-            var suffix = NameAmJson.ReadString(item, "tld");
+            var suffix = NameAmJson.ReadString(item, NameAmMembers.Tld);
             var name = suffix is null ? label : $"{label}.{suffix}";
             if (string.Equals(name, domainName, StringComparison.OrdinalIgnoreCase))
             {
@@ -73,13 +59,13 @@ internal static class NameAmDomainReader
     /// </returns>
     public static bool HasNextPage(JsonElement root, int page)
     {
-        var flag = NameAmJson.ReadBool(root, HasNextPageMember);
+        var flag = NameAmJson.ReadBool(root, NameAmMembers.HasNextPage);
         if (flag is not null)
         {
             return flag.Value;
         }
 
-        var pages = NameAmJson.ReadInt(root, TotalPagesMember);
+        var pages = NameAmJson.ReadInt(root, NameAmMembers.TotalPages);
         return pages is not null && page < pages.Value;
     }
 
@@ -90,18 +76,18 @@ internal static class NameAmDomainReader
     /// <see langword="true"/> when the answer says the name is available; <see langword="false"/> when it says it is
     /// not or does not mention it.
     /// </returns>
-    /// <exception cref="InvalidOperationException">The answer is not a list.</exception>
+    /// <exception cref="NameAmUnexpectedReplyException">The answer is not a list.</exception>
     public static bool ReadAvailability(JsonElement root, string domainName)
     {
         if (root.ValueKind != JsonValueKind.Array)
         {
-            throw new InvalidOperationException(NameAmJson.NotApi);
+            throw new NameAmUnexpectedReplyException(NameAmUnexpectedKind.NotApi);
         }
 
         foreach (var item in root.EnumerateArray())
         {
-            var available = NameAmJson.ReadBool(item, "available");
-            var name = NameAmJson.ReadString(item, "domain");
+            var available = NameAmJson.ReadBool(item, NameAmMembers.Available);
+            var name = NameAmJson.ReadString(item, NameAmMembers.Domain);
             if (available is not null && string.Equals(name, domainName, StringComparison.OrdinalIgnoreCase))
             {
                 return available.Value;
@@ -116,12 +102,12 @@ internal static class NameAmDomainReader
     /// <returns>The domain.</returns>
     private static NameAmDomain Read(JsonElement item)
     {
-        var status = NameAmJson.ReadString(item, "status");
+        var status = NameAmJson.ReadString(item, NameAmMembers.Status);
         var (zone, unreadable) = ReadZone(item);
         return new NameAmDomain(
             string.Equals(status, ActiveStatus, StringComparison.OrdinalIgnoreCase),
-            NameAmDate.Parse(NameAmJson.ReadString(item, "registered")),
-            NameAmDate.Parse(NameAmJson.ReadString(item, "expiration")),
+            NameAmDate.Parse(NameAmJson.ReadString(item, NameAmMembers.Registered)),
+            NameAmDate.Parse(NameAmJson.ReadString(item, NameAmMembers.Expiration)),
             ReadContact(item),
             zone,
             unreadable);
@@ -132,23 +118,24 @@ internal static class NameAmDomainReader
     /// <returns>The contact, or <see langword="null"/> when the entry shows none.</returns>
     private static NameAmContact? ReadContact(JsonElement item)
     {
-        if (!item.TryGetProperty(RegistrantMember, out var contact) || contact.ValueKind != JsonValueKind.Object)
+        if (!item.TryGetProperty(NameAmMembers.RegistrantContacts, out var contact)
+            || contact.ValueKind != JsonValueKind.Object)
         {
             return null;
         }
 
         return new NameAmContact(
-            NameAmJson.ReadString(contact, "firstName") ?? string.Empty,
-            NameAmJson.ReadString(contact, "lastName") ?? string.Empty,
-            NameAmJson.ReadString(contact, "organization"),
-            NameAmJson.ReadString(contact, "email") ?? string.Empty,
-            NameAmJson.ReadString(contact, "phone") ?? string.Empty,
-            NameAmJson.ReadString(contact, "address1") ?? string.Empty,
-            NameAmJson.ReadString(contact, "address2"),
-            NameAmJson.ReadString(contact, "city") ?? string.Empty,
-            NameAmJson.ReadString(contact, "state") ?? string.Empty,
-            NameAmJson.ReadString(contact, "zip") ?? string.Empty,
-            NameAmJson.ReadString(contact, "country") ?? string.Empty);
+            NameAmJson.ReadString(contact, NameAmMembers.FirstName) ?? string.Empty,
+            NameAmJson.ReadString(contact, NameAmMembers.LastName) ?? string.Empty,
+            NameAmJson.ReadString(contact, NameAmMembers.Organization),
+            NameAmJson.ReadString(contact, NameAmMembers.Email) ?? string.Empty,
+            NameAmJson.ReadString(contact, NameAmMembers.Phone) ?? string.Empty,
+            NameAmJson.ReadString(contact, NameAmMembers.Address1) ?? string.Empty,
+            NameAmJson.ReadString(contact, NameAmMembers.Address2),
+            NameAmJson.ReadString(contact, NameAmMembers.City) ?? string.Empty,
+            NameAmJson.ReadString(contact, NameAmMembers.State) ?? string.Empty,
+            NameAmJson.ReadString(contact, NameAmMembers.Zip) ?? string.Empty,
+            NameAmJson.ReadString(contact, NameAmMembers.Country) ?? string.Empty);
     }
 
     /// <summary>
@@ -159,7 +146,7 @@ internal static class NameAmDomainReader
     /// <returns>The records that could be read, and whether any record or the list itself could not.</returns>
     private static (NameAmZone Zone, bool Unreadable) ReadZone(JsonElement item)
     {
-        if (!item.TryGetProperty(RecordsMember, out var records) || records.ValueKind != JsonValueKind.Array)
+        if (!item.TryGetProperty(NameAmMembers.Records, out var records) || records.ValueKind != JsonValueKind.Array)
         {
             return (new NameAmZone([]), true);
         }
@@ -190,52 +177,25 @@ internal static class NameAmDomainReader
     /// <returns>The record, or <see langword="null"/> when it cannot be read as it stands.</returns>
     private static NameAmZoneRecord? ReadRecord(JsonElement element)
     {
-        var type = NameAmJson.ReadString(element, "type");
-        var content = NameAmJson.ReadString(element, "content");
+        var type = NameAmJson.ReadString(element, NameAmMembers.Type);
+        var content = NameAmJson.ReadString(element, NameAmMembers.Content);
         if (string.IsNullOrWhiteSpace(type) || string.IsNullOrWhiteSpace(content))
         {
             return null;
         }
 
-        if (!TryReadNumber(element, "ttl", NameAmZoneRecord.DefaultTtl, out var ttl))
+        if (!NameAmJson.TryReadInt(element, NameAmMembers.Ttl, out var ttl))
         {
             return null;
         }
 
-        if (!TryReadNumber(element, "priority", null, out var priority))
+        if (!NameAmJson.TryReadInt(element, NameAmMembers.Priority, out var priority))
         {
             return null;
         }
 
-        var name = NameAmJson.ReadString(element, "name");
+        var name = NameAmJson.ReadString(element, NameAmMembers.Name);
         var host = string.IsNullOrWhiteSpace(name) ? NameAmZoneRecord.ApexHost : name;
         return new NameAmZoneRecord(type, host, content, ttl ?? NameAmZoneRecord.DefaultTtl, priority);
-    }
-
-    /// <summary>
-    /// Reads an optional whole-number member: absent or null reads
-    /// as the fallback, anything else must be a whole number.
-    /// </summary>
-    /// <param name="element">The record.</param>
-    /// <param name="name">The member name.</param>
-    /// <param name="fallback">The value for an absent or null member.</param>
-    /// <param name="value">The number that was read.</param>
-    /// <returns><see langword="false"/> when the member is present but is not a whole number.</returns>
-    private static bool TryReadNumber(JsonElement element, string name, int? fallback, out int? value)
-    {
-        if (!element.TryGetProperty(name, out var member) || member.ValueKind == JsonValueKind.Null)
-        {
-            value = fallback;
-            return true;
-        }
-
-        if (member.ValueKind == JsonValueKind.Number && member.TryGetInt32(out var number))
-        {
-            value = number;
-            return true;
-        }
-
-        value = null;
-        return false;
     }
 }

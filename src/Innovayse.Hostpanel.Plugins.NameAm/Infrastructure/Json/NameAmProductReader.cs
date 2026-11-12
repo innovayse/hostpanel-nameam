@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using Innovayse.Hostpanel.Plugins.NameAm.Domain;
+using Innovayse.Hostpanel.Plugins.NameAm.Domain.Enums;
 using Innovayse.Hostpanel.Plugins.NameAm.Infrastructure.Wire;
 
 namespace Innovayse.Hostpanel.Plugins.NameAm.Infrastructure.Json;
@@ -12,21 +13,15 @@ namespace Innovayse.Hostpanel.Plugins.NameAm.Infrastructure.Json;
 /// </summary>
 internal static class NameAmProductReader
 {
-    /// <summary>The member of a product that names its top level domain.</summary>
-    private const string NameMember = "name";
-
-    /// <summary>The member of a product that lists its plans.</summary>
-    private const string PlansMember = "plans";
-
     /// <summary>Reads the whole list.</summary>
     /// <param name="root">The root element of the answer.</param>
     /// <returns>The products that name a top level domain and list their plans.</returns>
-    /// <exception cref="InvalidOperationException">The answer is not a list.</exception>
+    /// <exception cref="NameAmUnexpectedReplyException">The answer is not a list.</exception>
     public static IReadOnlyList<NameAmProduct> Read(JsonElement root)
     {
         if (root.ValueKind != JsonValueKind.Array)
         {
-            throw new InvalidOperationException(NameAmJson.NotApi);
+            throw new NameAmUnexpectedReplyException(NameAmUnexpectedKind.NotApi);
         }
 
         List<NameAmProduct> products = [];
@@ -47,10 +42,10 @@ internal static class NameAmProductReader
     /// <returns>The product, or <see langword="null"/> when it names no top level domain or lists no plans.</returns>
     private static NameAmProduct? ReadProduct(JsonElement element)
     {
-        var tld = NameAmProduct.NormalizeTld(NameAmJson.ReadString(element, NameMember));
+        var tld = NameAmProduct.NormalizeTld(NameAmJson.ReadString(element, NameAmMembers.Name));
 
         // A product that is not an object has no name, so the member lookup below is only reached for an object.
-        if (tld is null || !element.TryGetProperty(PlansMember, out var plans))
+        if (tld is null || !element.TryGetProperty(NameAmMembers.Plans, out var plans))
         {
             return null;
         }
@@ -80,11 +75,12 @@ internal static class NameAmProductReader
     /// </returns>
     private static NameAmPlanPrice? ReadPlan(JsonElement plan)
     {
-        var kind = NameAmWireMapper.KindOfBehavior(NameAmJson.ReadString(plan, "behavior"));
-        var years = NameAmJson.ReadInt(plan, "duration");
-        var price = plan.ValueKind == JsonValueKind.Object && plan.TryGetProperty("currentPrice", out var priceElement)
-            ? ReadPrice(priceElement)
-            : null;
+        var kind = NameAmWireMapper.KindOfBehavior(NameAmJson.ReadString(plan, NameAmMembers.Behavior));
+        var years = NameAmJson.ReadInt(plan, NameAmMembers.Duration);
+        var price = plan.ValueKind == JsonValueKind.Object
+            && plan.TryGetProperty(NameAmMembers.CurrentPrice, out var priceElement)
+                ? ReadPrice(priceElement)
+                : null;
 
         if (kind is null || years is null || years < 1 || price is null || price < 0)
         {
@@ -95,8 +91,8 @@ internal static class NameAmProductReader
     }
 
     /// <summary>
-    /// Reads a price that Name.am sends either as a JSON number or as
-    /// a numeric string. The value is read exactly, never rounded.
+    /// Reads a price that Name.am sends either as a JSON number or as a numeric string. The value is read exactly,
+    /// never rounded.
     /// </summary>
     /// <param name="element">The price element.</param>
     /// <returns>The price, or <see langword="null"/> when it is neither a number nor a numeric string.</returns>

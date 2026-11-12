@@ -5,7 +5,7 @@
 [Name.am on the plugin marketplace](https://plugins-hostpanel.innovayse.com/plugins/nameam) |
 [Discord](https://discord.gg/NfqTkyTgD)
 
-Owned and published by Innovayse. The domain registrar [Name.am](https://name.am), the reseller of Armenian domains, for [Hostpanel](https://github.com/innovayse/hostpanel), as an installable registrar plugin. It is built only against the published [`Hostpanel.Sdk`](https://www.nuget.org/packages/Hostpanel.Sdk) package (pinned to 3.6.0) and does not reference the host. The code was moved out of the Hostpanel host, which is why it keeps the licence of the host (`AGPL-3.0`) and the notice of its contributors.
+Owned and published by Innovayse. The domain registrar [Name.am](https://name.am), the reseller of Armenian domains, for [Hostpanel](https://github.com/innovayse/hostpanel), as an installable registrar plugin. It is built only against the published [`Hostpanel.Sdk`](https://www.nuget.org/packages/Hostpanel.Sdk) package (pinned to 3.6.0) and does not reference the host. The code was moved out of the Hostpanel host, which is why it keeps the licence of the host (`AGPL-3.0-or-later`) and the notice of its contributors.
 
 ## What it does
 
@@ -16,7 +16,7 @@ The plugin implements `IRegistrarOperationsPlugin` and `IRegistrarWhoisPlugin` o
 | `CheckAvailabilityAsync` | `POST /client/domains/check`. A name the answer does not mention is not available. |
 | `RegisterAsync` | Reads the domain list first and answers already applied for a name the account holds; otherwise buys a `domain_registration` cart item with the contact for the four roles and the nameservers. |
 | `TransferAsync` | The same, for a `domain_transfer` item with the authorization code, always on the one year transfer plan. |
-| `RenewAsync` | Reads the domain list: not found for a name the account does not hold, already applied when the listed expiry is at or past the held expiry plus the years, otherwise buys a `domain_renew` item on the renew plan of the term. |
+| `RenewAsync` | Reads the domain list: not found for a name the account does not hold, already applied when the listed expiry is at or past the held expiry plus the years, otherwise buys a `domain_renew` item on the renew plan of the term. A refusal that may follow an earlier attempt is checked against the domain list again. Without the expiry the host held there is nothing to compare, so a repeat of that call buys again. |
 | `CheckDomainActiveAsync` | Reads the domain list; the order keeps polling until Name.am reports the status `active`. |
 | `GetEppCodeAsync` | `GET /client/domains/{name}/transfer`. |
 | `InitiateOutgoingTransferAsync`, `SetRegistrarLockAsync`, `SetWhoisPrivacyAsync`, `SetNameserversAsync`, `SetContactAsync` | One `PUT /client/domains/{name}` that sets the wanted state, so a repeat ends in the same state. |
@@ -58,8 +58,8 @@ The host fills `RegistrarConnection` from these settings: `email` is the account
 ## Behaviour the contract fixes
 
 - **No state between calls.** Each operation signs in once and uses the token for its own requests only. The host provider kept one token for the whole process.
-- **Outcomes, not exceptions.** A refusal, a domain the account does not hold and an operation Name.am does not have are outcomes. The plugin throws only when it does not know what happened: a server error, a timeout, a request that cannot be sent, or an answer that is not the API of Name.am. The host then retries, which is safe because of the next point.
-- **A retry never buys twice.** Register and transfer ask the domain list first, and again after a refusal other than funds or rights, so a lost answer is not a second purchase. A renewal compares the listed expiry with the one the host held.
+- **Outcomes, not exceptions.** A refusal, a domain the account does not hold and an operation Name.am does not have are outcomes. The plugin throws only when it does not know what happened: a rate limit, a server error, a timeout, a request that cannot be sent, a wrong route, or an answer that is not the API of Name.am. The failure is a `NameAmUnavailableException` or a `NameAmUnexpectedReplyException`, each with a kind and a fixed phrase. The host then retries, which is safe because of the next point.
+- **A retry never buys twice.** Register and transfer ask the domain list first, and again after a refusal other than funds or rights, so a lost answer is not a second purchase. A renewal compares the listed expiry with the one the host held, and does so again after a refusal that is not about funds or rights.
 - **No guessing.** A purchase counts as bought only when the answer lists the item; an error object in a 200 answer is declined as `Other` without its text being read. A list that is not in the documented shape is never read as "no such domain". A price that cannot be read, or that Name.am states twice with different values, is left out. Dates that cannot be read are absent, not invented. Prices are read exactly and never rounded.
 - **Secrets and personal data.** The password, the token, the authorization code and the contact never appear in a log line, a result, a `ToString`, an exception message or an address. Logs carry the name of the call and the status number only, and domain names are not logged. The text Name.am sends is never read to classify an answer, and never returned or logged.
 
@@ -72,8 +72,8 @@ The zone is read from the `records` of the domain list and written back with `ac
 These are the behaviour changes of the move. The same list is in `CHANGELOG.md`.
 
 1. **Account and address.** The settings come with every call. The `NameAm` configuration section, its startup validation and the process wide token store are gone. Plain `http` addresses and addresses with embedded login are refused.
-2. **Refusals are reasons, not error codes.** An account that is not configured or is rejected is `AccessDenied` (the host returned `REGISTRAR_NOT_CONFIGURED`, answered a read with nothing, and threw for the availability check). Only the HTTP status tells the other causes apart: 402 is `InsufficientFunds`, 409 is `DomainUnavailable` (`TransferNotAllowed` for a transfer), 401 and 403 are `AccessDenied`, and any other 4xx is `Other`. The host also read the wording of an error object that Name.am sends with status 200, to tell "insufficient balance" and "name taken" from other refusals. The plugin does not read that text, so those two cases are now `Other`: the distinction is lost on purpose, because the wording is not a contract.
-3. **Unknown outcomes throw.** A server error, a timeout, a status 408 or 429, a body that is not JSON, and a purchase answer that lists nothing used to become a failed result (`REGISTRAR_ORDER_UPSTREAM_FAILED`); they now throw, so the host retries instead of refusing an order that may have been placed. A 408 or 429 from Name.am is no longer counted as a refusal.
+2. **Refusals are reasons, not error codes.** An account that is not configured or is rejected is `AccessDenied` (the host returned `REGISTRAR_NOT_CONFIGURED`, answered a read with nothing, and threw for the availability check). Only the HTTP status tells the other causes apart: 402 is `InsufficientFunds`, 409 is `DomainUnavailable` (`TransferNotAllowed` for a transfer), 401 and 403 are `AccessDenied`, and only 400 and 422 are `Other`. A 404, 405, 410 or 415 on a purchase or on the sign in is a wrong route, not a refusal, and throws. The host also read the wording of an error object that Name.am sends with status 200, to tell "insufficient balance" and "name taken" from other refusals. The plugin does not read that text, so those two cases are now `Other`: the distinction is lost on purpose, because the wording is not a contract.
+3. **Unknown outcomes throw.** A server error, a timeout, a status 408 or 429, a body that is not JSON, and a purchase answer that lists nothing used to become a failed result (`REGISTRAR_ORDER_UPSTREAM_FAILED`); they now throw, so the host retries instead of refusing an order that may have been placed. A 408 or 429 from Name.am is no longer counted as a refusal. Every call runs under one deadline on the clock of the plugin, an answer above 8 MiB (announced or read) is not read to the end, and an answer that did not come from the address that was called, for example after a redirect, is refused.
 4. **No retry layer.** The resilience profile of the host (retried GET and PUT, its own timeouts) is gone. The transport of the host has no retry rule and owns the timeouts.
 5. **Register.** The domain list is read before the purchase, not only after a refusal. A new registration answers no expiry (the host computed now plus the years from its clock). All nameservers are sent (the host sent the first two). A term below one year is refused. A name without a suffix is `TldNotSupported`. The WHOIS privacy and automatic renewal flags of the order are still not sent with the order, as before.
 6. **Transfer.** A blank authorization code is `EppCodeInvalid` without a request. A transfer that is under way or complete is already applied.
@@ -88,7 +88,7 @@ These are the behaviour changes of the move. The same list is in `CHANGELOG.md`.
 15. **Prices.** The top level domain is lower case without a leading dot. A plan whose term cannot be read is skipped (the host assumed one year). A term with two different prices is left out. A product with no usable price is not listed. An answer that is not a list throws (the host answered an empty list).
 16. **WHOIS.** A domain without a creation or expiry date throws (the host answered the minimum and maximum dates).
 17. **Availability.** An answer that is not a list throws (the host answered "not available").
-18. **Lists.** A domain list that is not in the documented shape throws (the host read it as an empty list). A list that does not end within 500 pages throws.
+18. **Lists.** A domain list that is not in the documented shape throws (the host read it as an empty list). A list that does not end within 500 pages throws (`ListNeverEnds`).
 19. **Connection test.** It reports not configured, authentication failed or unreachable. The host probe only signed in and threw.
 20. **Logs and printing.** The host logged domain names, years and statuses. The plugin logs the call and the status number only. The contact and login wire records now print masked; the host's contact record printed everything.
 
@@ -105,7 +105,7 @@ The Name.am name and logo belong to their owner and are used here only to identi
 
 - The password, the token, the authorization code and the contact are never written to a log, a result, an exception message, a `ToString` or an address.
 - The text of Name.am is never read to decide an outcome, and never returned or logged. Only the HTTP status (402, 409, 401, 403) and the shape of an answer decide.
-- A request that fails before any answer raises the exception of the host transport. That exception can carry the address that was called, which names the API host and a domain. The plugin never logs it and never copies its text into a result, and the host should treat it as sensitive too.
+- A request that fails before any answer, or while the body is read, is rethrown as a `NameAmUnavailableException` with a fixed phrase. The exception of the transport, which can carry the address that was called, is not kept as an inner exception, so no host name or domain leaves the plugin in an exception, a result or a log.
 - The password is sent only to an `https` address without embedded login, and only in the body of the sign in.
 - Report vulnerabilities privately to Innovayse; do not open a public issue with credentials in it.
 
@@ -145,4 +145,4 @@ The signing tool is checked out from the public Hostpanel repository at the comm
 
 ## Licence
 
-GNU Affero General Public License v3.0 (`AGPL-3.0`), the same licence as Hostpanel. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+GNU Affero General Public License v3.0 or any later version (`AGPL-3.0-or-later`), the same licence as Hostpanel. See [LICENSE](LICENSE) and [NOTICE](NOTICE).

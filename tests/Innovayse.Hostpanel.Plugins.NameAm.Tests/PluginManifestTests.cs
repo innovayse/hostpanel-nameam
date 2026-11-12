@@ -5,15 +5,16 @@ using Hostpanel.Sdk.Plugins.Enums;
 using Hostpanel.Sdk.Plugins.Manifest;
 using Hostpanel.Sdk.Plugins.Registrar;
 using Innovayse.Hostpanel.Plugins.NameAm.Application;
+using Innovayse.Hostpanel.Plugins.NameAm.Tests.Fixtures;
 using Innovayse.Hostpanel.Plugins.NameAm.Tests.Support;
 
 namespace Innovayse.Hostpanel.Plugins.NameAm.Tests;
 
 /// <summary>
-/// Tests for <c>plugin.json</c>, read the way the host reads it: the SDK's
-/// <see cref="PluginManifest"/> with case-insensitive names and camel case enum names. They pin
-/// what an installation relies on: the plugin id, the type, the capabilities that must agree
-/// with the interfaces the class implements, and the setting keys that stored values refer to.
+/// Tests for <c>plugin.json</c>, read the way the host reads it: the SDK's <see cref="PluginManifest"/> with
+/// case-insensitive names and camel case enum names. They pin what an installation relies on: the plugin id, the type,
+/// the capabilities that must agree with the interfaces the class implements, and the setting keys that stored values
+/// refer to.
 /// </summary>
 public sealed partial class PluginManifestTests
 {
@@ -39,7 +40,7 @@ public sealed partial class PluginManifestTests
     /// <returns>The parsed manifest.</returns>
     private static PluginManifest ReadManifest()
     {
-        return JsonSerializer.Deserialize<PluginManifest>(PluginFiles.ReadManifestText(), HostJsonOptions)!;
+        return JsonSerializer.Deserialize<PluginManifest>(PluginFiles.ReadManifestText(), HostJsonOptions).Present();
     }
 
     /// <summary>
@@ -63,7 +64,7 @@ public sealed partial class PluginManifestTests
     public void Manifest_VersionEqualsTheAssemblyVersion()
     {
         var manifest = ReadManifest();
-        var assemblyVersion = typeof(NameAmRegistrarPlugin).Assembly.GetName().Version!;
+        var assemblyVersion = typeof(NameAmRegistrarPlugin).Assembly.GetName().Version.Present();
 
         manifest.Version.Should().Be($"{assemblyVersion.Major}.{assemblyVersion.Minor}.{assemblyVersion.Build}");
     }
@@ -76,10 +77,9 @@ public sealed partial class PluginManifestTests
     {
         var manifest = ReadManifest();
 
-        var entry = typeof(NameAmRegistrarPlugin).Assembly.GetType(manifest.EntryPoint, throwOnError: false);
+        var entry = typeof(NameAmRegistrarPlugin).Assembly.GetType(manifest.EntryPoint, throwOnError: false).Present();
 
-        entry.Should().NotBeNull();
-        entry!.IsPublic.Should().BeTrue();
+        entry.IsPublic.Should().BeTrue();
         typeof(IRegistrarOperationsPlugin).IsAssignableFrom(entry).Should().BeTrue();
         typeof(IRegistrarPlugin).IsAssignableFrom(entry).Should().BeTrue();
     }
@@ -106,8 +106,8 @@ public sealed partial class PluginManifestTests
     }
 
     /// <summary>
-    /// The setting keys are the ones the host already stores for Name.am,
-    /// so installed values carry over, and they are declared typed.
+    /// The setting keys are the ones the host already stores for Name.am, so installed values carry over, and they are
+    /// declared typed.
     /// </summary>
     [Fact]
     public void Settings_AreTheStoredKeysAndTyped()
@@ -169,14 +169,14 @@ public sealed partial class PluginManifestTests
         icon.Should().Be("assets/icon.svg");
         manifest.RootElement.GetProperty("color").GetString().Should().MatchRegex("^#[0-9a-fA-F]{6}$");
 
-        var iconParts = icon!.Split('/');
+        var iconParts = icon.Present().Split('/');
         PluginFiles.Exists(iconParts).Should().BeTrue("the icon named by plugin.json must ship beside the manifest");
 
         // XDocument.Load refuses a DTD by default, so an entity cannot pull in anything external.
-        var root = PluginFiles.LoadXml(iconParts).Root!;
+        var root = PluginFiles.LoadXml(iconParts).Root.Present();
         root.Name.LocalName.Should().Be("svg");
         root.Name.NamespaceName.Should().Be("http://www.w3.org/2000/svg");
-        root.Attribute("role")!.Value.Should().Be("img");
+        root.Attribute("role").Present().Value.Should().Be("img");
         root.Elements().Single(element => element.Name.LocalName == "title").Value.Should().Be("Name.am");
 
         string[] forbidden =

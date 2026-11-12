@@ -17,7 +17,10 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- The manifest lives at the repository root; it is copied beside the assembly so the tests read the file that ships. -->
+    <!--
+      The manifest lives at the repository root; it is copied beside the assembly so the tests read the file
+      that ships.
+    -->
     <None Include="..\..\plugin.json" Link="plugin.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../assets/icon.svg" Link="assets/icon.svg" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

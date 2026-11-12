@@ -1,5 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Innovayse.Hostpanel.Plugins.NameAm.Domain;
+using Innovayse.Hostpanel.Plugins.NameAm.Domain.Enums;
 
 namespace Innovayse.Hostpanel.Plugins.NameAm.Infrastructure.Json;
 
@@ -8,11 +10,6 @@ namespace Innovayse.Hostpanel.Plugins.NameAm.Infrastructure.Json;
 /// </summary>
 internal static class NameAmJson
 {
-    /// <summary>
-    /// The fixed phrase for an answer that is not the API of Name.am; the answer itself is never repeated.
-    /// </summary>
-    public const string NotApi = "Name.am answered something that is not its API.";
-
     /// <summary>The options of the bodies sent to Name.am: camel case names, absent members left out.</summary>
     private static readonly JsonSerializerOptions WriteOptions = new()
     {
@@ -32,7 +29,7 @@ internal static class NameAmJson
     /// <summary>Parses a body.</summary>
     /// <param name="body">The response body.</param>
     /// <returns>The document; the caller disposes it.</returns>
-    /// <exception cref="InvalidOperationException">The body is empty or is not JSON.</exception>
+    /// <exception cref="NameAmUnexpectedReplyException">The body is empty or is not JSON.</exception>
     public static JsonDocument Parse(string body)
     {
         try
@@ -42,13 +39,13 @@ internal static class NameAmJson
         catch (JsonException)
         {
             // The parser's message can quote the body, so it is not passed on.
-            throw new InvalidOperationException(NotApi);
+            throw new NameAmUnexpectedReplyException(NameAmUnexpectedKind.NotApi);
         }
     }
 
     /// <summary>
-    /// Reads one string member of an object, treating an absent or
-    /// non-string member as absent so a partly filled answer still maps.
+    /// Reads one string member of an object, treating an absent or non-string member as absent so a partly filled
+    /// answer still maps.
     /// </summary>
     /// <param name="element">The element to read from.</param>
     /// <param name="name">The member name.</param>
@@ -62,7 +59,36 @@ internal static class NameAmJson
                 : null;
     }
 
-    /// <summary>Reads one whole-number member of an object.</summary>
+    /// <summary>Reads one whole-number member of an object; it is the one number reader of the readers.</summary>
+    /// <param name="element">The element to read from.</param>
+    /// <param name="name">The member name.</param>
+    /// <param name="value">
+    /// The number, or <see langword="null"/> when the member is absent or null, which is an optional member left out.
+    /// </param>
+    /// <returns>
+    /// <see langword="false"/> when the member is present but is not a whole number that fits, which no reader may
+    /// guess at; otherwise <see langword="true"/>.
+    /// </returns>
+    public static bool TryReadInt(JsonElement element, string name, out int? value)
+    {
+        value = null;
+        if (element.ValueKind != JsonValueKind.Object
+            || !element.TryGetProperty(name, out var member)
+            || member.ValueKind == JsonValueKind.Null)
+        {
+            return true;
+        }
+
+        if (member.ValueKind == JsonValueKind.Number && member.TryGetInt32(out var number))
+        {
+            value = number;
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>Reads one whole-number member of an object, treating a member that cannot be read as absent.</summary>
     /// <param name="element">The element to read from.</param>
     /// <param name="name">The member name.</param>
     /// <returns>
@@ -70,12 +96,7 @@ internal static class NameAmJson
     /// </returns>
     public static int? ReadInt(JsonElement element, string name)
     {
-        return element.ValueKind == JsonValueKind.Object
-            && element.TryGetProperty(name, out var member)
-            && member.ValueKind == JsonValueKind.Number
-            && member.TryGetInt32(out var number)
-                ? number
-                : null;
+        return TryReadInt(element, name, out var number) ? number : null;
     }
 
     /// <summary>Reads one true or false member of an object.</summary>

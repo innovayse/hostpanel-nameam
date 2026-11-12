@@ -4,8 +4,8 @@ using Innovayse.Hostpanel.Plugins.NameAm.Domain.Enums;
 namespace Innovayse.Hostpanel.Plugins.NameAm.Infrastructure.Wire;
 
 /// <summary>
-/// The one place the plugin's own values are turned into the spelling
-/// of Name.am, and the plan words of Name.am are turned back.
+/// The one place the plugin's own values are turned into the spelling of Name.am, and the plan words of Name.am are
+/// turned back.
 /// </summary>
 internal static class NameAmWireMapper
 {
@@ -56,18 +56,20 @@ internal static class NameAmWireMapper
     }
 
     /// <summary>
-    /// Builds the cart item of a purchase. A renewal is bought on
-    /// the renew plan, not on the register plan of the same term.
+    /// Builds the cart item of a purchase. A renewal is bought on the renew plan, not on the register plan of the same
+    /// term.
     /// </summary>
     /// <param name="purchase">The purchase.</param>
     /// <returns>The item for the cart.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">The kind of the purchase is not known.</exception>
     public static NameAmPurchaseItemWire ToItem(NameAmPurchase purchase)
     {
         var (itemType, behavior) = purchase.Kind switch
         {
             NameAmPurchaseKind.Registration => (RegistrationItemType, RegisterBehavior),
             NameAmPurchaseKind.Transfer => (TransferItemType, TransferBehavior),
-            _ => (RenewalItemType, RenewBehavior),
+            NameAmPurchaseKind.Renewal => (RenewalItemType, RenewBehavior),
+            _ => throw new ArgumentOutOfRangeException(nameof(purchase), purchase.Kind, "The kind is not known."),
         };
 
         // Name.am takes the same contact for each of the four roles of a domain.

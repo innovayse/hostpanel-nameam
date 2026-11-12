@@ -17,7 +17,7 @@
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <Company>Innovayse</Company>
     <Authors>Innovayse</Authors>
-    <Copyright>Copyright (c) 2026 Innovayse</Copyright>
+    <Copyright>Copyright (c) 2024-2026 Innovayse LLC</Copyright>
     <RepositoryUrl>https://github.com/innovayse/hostpanel-nameam</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
   </PropertyGroup>

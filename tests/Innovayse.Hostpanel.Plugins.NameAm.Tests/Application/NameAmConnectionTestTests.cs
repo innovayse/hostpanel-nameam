@@ -2,6 +2,8 @@ using System.Net;
 using Hostpanel.Sdk.Plugins.Enums;
 using Hostpanel.Sdk.Plugins.Provisioning;
 using Hostpanel.Sdk.Plugins.Registrar;
+using Innovayse.Hostpanel.Plugins.NameAm.Domain;
+using Innovayse.Hostpanel.Plugins.NameAm.Infrastructure.Configuration;
 using Innovayse.Hostpanel.Plugins.NameAm.Tests.Fixtures;
 
 namespace Innovayse.Hostpanel.Plugins.NameAm.Tests.Application;
@@ -51,8 +53,8 @@ public sealed class NameAmConnectionTestTests
         var request = harness.Server.Requests.Single();
         request.Method.Should().Be("POST");
         request.Url.Should().NotContain(StubNameAmServer.Password).And.NotContain("reseller");
-        ((string)request.Json!["email"]!).Should().Be(StubNameAmServer.Email);
-        ((string)request.Json!["token"]!).Should().BeEmpty();
+        ((string?)request.Json.Present()["email"]).Should().Be(StubNameAmServer.Email);
+        ((string?)request.Json.Present()["token"]).Should().BeEmpty();
     }
 
     /// <summary>
@@ -96,8 +98,8 @@ public sealed class NameAmConnectionTestTests
     }
 
     /// <summary>
-    /// A server that is down, errors, or answers a page that is
-    /// not its API is unreachable, and the test does not throw.
+    /// A server that is down, errors, or answers a page that is not its API is unreachable, and the test does not
+    /// throw.
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
@@ -125,14 +127,46 @@ public sealed class NameAmConnectionTestTests
     [Fact]
     public async Task CancelledTest_Throws()
     {
-        var harness = new NameAmHarness();
+        var harness = NameAmHarness.Over(ScriptedHandler.Silent());
         using var source = new CancellationTokenSource();
-        await source.CancelAsync();
-
         var context = new RegistrarTestConnectionContext(NameAmSamples.Connection());
-        var act = () => harness.Plugin.TestConnectionAsync(context, source.Token);
+        var pending = harness.Plugin.TestConnectionAsync(context, source.Token);
 
-        await act.Should().ThrowAsync<OperationCanceledException>();
+        await source.CancelAsync();
+        var act = () => pending;
+
+        await act.Should().ThrowExactlyAsync<TaskCanceledException>();
+    }
+
+    /// <summary>A sign in that does not answer before the deadline is reported as unreachable.</summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task SignInPastTheDeadline_IsReportedAsUnreachable()
+    {
+        var harness = NameAmHarness.Over(ScriptedHandler.Silent());
+        var pending = TestAsync(harness, NameAmSamples.Connection());
+
+        harness.Time.Advance(NameAmLimits.ResponseDeadline);
+        var result = await pending;
+
+        result.Outcome.Should().Be(PanelConnectionOutcome.Unreachable);
+        harness.Log.Messages.Should().Contain(line => line.Contains(nameof(NameAmUnavailableException)));
+    }
+
+    /// <summary>
+    /// A fault of the plugin itself is not reported as an unreachable Name.am: only the typed failures of the transport
+    /// and of the answer are.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task AFaultOfThePlugin_IsNotReportedAsUnreachable()
+    {
+        var fault = new FormatException("not a transport fault");
+        var harness = NameAmHarness.Over(new ScriptedHandler((_, _) => throw fault));
+
+        var act = () => TestAsync(harness, NameAmSamples.Connection());
+
+        await act.Should().ThrowExactlyAsync<FormatException>();
     }
 
     /// <summary>

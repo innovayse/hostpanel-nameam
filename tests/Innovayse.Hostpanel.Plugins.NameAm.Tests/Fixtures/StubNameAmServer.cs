@@ -1,4 +1,6 @@
+using System.Globalization;
 using System.Net;
+using System.Net.Mime;
 using System.Text;
 using System.Text.Json.Nodes;
 
@@ -86,6 +88,7 @@ public sealed class StubNameAmServer : HttpMessageHandler
         var authorization = request.Headers.Authorization?.ToString();
         _requests.Add(new RecordedRequest(method, uri.AbsoluteUri, uri.AbsolutePath, uri.Query, body, authorization));
 
+        HttpResponseMessage response;
         if (_scripts.TryGetValue(Key(method, uri.AbsolutePath), out var queue))
         {
             var reply = queue.Count > 1 ? queue.Dequeue() : queue.Peek();
@@ -94,10 +97,16 @@ public sealed class StubNameAmServer : HttpMessageHandler
                 throw new HttpRequestException("The stand-in server is down.");
             }
 
-            return Respond(reply.Status, reply.Body, reply.MediaType);
+            response = Respond(reply.Status, reply.Body, reply.MediaType);
+        }
+        else
+        {
+            response = Handle(method, uri.AbsolutePath, uri.Query, body, authorization);
         }
 
-        return Handle(method, uri.AbsolutePath, uri.Query, body, request.Headers.Authorization?.ToString());
+        // A real transport tells the answer which request it answers; the plugin checks that the address is its own.
+        response.RequestMessage ??= request;
+        return response;
     }
 
     /// <summary>Builds the key a script is stored under.</summary>
@@ -125,7 +134,7 @@ public sealed class StubNameAmServer : HttpMessageHandler
     /// <returns>The response.</returns>
     private static HttpResponseMessage Json(HttpStatusCode status, JsonNode body)
     {
-        return Respond(status, body.ToJsonString(), "application/json");
+        return Respond(status, body.ToJsonString(), MediaTypeNames.Application.Json);
     }
 
     /// <summary>Answers a request the way the service does, from the state it holds.</summary>
@@ -164,7 +173,7 @@ public sealed class StubNameAmServer : HttpMessageHandler
 
         if (method == "GET" && path == "/client/products")
         {
-            return Respond(HttpStatusCode.OK, ProductsJson, "application/json");
+            return Respond(HttpStatusCode.OK, ProductsJson, MediaTypeNames.Application.Json);
         }
 
         if (path.StartsWith(DomainsPrefix, StringComparison.Ordinal))
@@ -208,7 +217,7 @@ public sealed class StubNameAmServer : HttpMessageHandler
         {
             if (pair.StartsWith("page=", StringComparison.Ordinal))
             {
-                page = int.Parse(pair["page=".Length..], System.Globalization.CultureInfo.InvariantCulture);
+                page = int.Parse(pair["page=".Length..], CultureInfo.InvariantCulture);
             }
         }
 
@@ -235,9 +244,9 @@ public sealed class StubNameAmServer : HttpMessageHandler
     private HttpResponseMessage Check(string body)
     {
         var answers = new JsonArray();
-        foreach (var item in JsonNode.Parse(body)!.AsArray())
+        foreach (var item in JsonNode.Parse(body).Present().AsArray())
         {
-            var name = (string)item!["domain"]!;
+            var name = (string?)item.Present()["domain"] ?? string.Empty;
             answers.Add(new JsonObject { ["domain"] = name, ["available"] = Find(name) is null });
         }
 
@@ -245,19 +254,18 @@ public sealed class StubNameAmServer : HttpMessageHandler
     }
 
     /// <summary>
-    /// Applies a purchase: a registration or a transfer adds the
-    /// domain as pending, a renewal adds the years to the expiry.
+    /// Applies a purchase: a registration or a transfer adds the domain as pending, a renewal adds the years to the
+    /// expiry.
     /// </summary>
     /// <param name="body">The body.</param>
     /// <returns>The purchased items, or a refusal when the name is taken or the domain to renew is not held.</returns>
     private HttpResponseMessage Purchase(string body)
     {
-        var items = JsonNode.Parse(body)!.AsArray();
-        var item = items[0]!;
+        var item = JsonNode.Parse(body).Present().AsArray()[0].Present();
         Purchases.Add(item.DeepClone());
 
-        var name = (string)item["domain"]!;
-        var type = (string)item["type"]!;
+        var name = (string?)item["domain"] ?? string.Empty;
+        var type = (string?)item["type"];
         var held = Find(name);
         if (type == "domain_renew")
         {
@@ -266,8 +274,8 @@ public sealed class StubNameAmServer : HttpMessageHandler
                 return Json(HttpStatusCode.BadRequest, new JsonObject { ["message"] = "Domain not found" });
             }
 
-            var plan = (string)item["plan"]!["_id"]!;
-            var years = int.Parse(plan.Split('_')[0], System.Globalization.CultureInfo.InvariantCulture);
+            var plan = (string?)item["plan"].Present()["_id"] ?? string.Empty;
+            var years = int.Parse(plan.Split('_')[0], CultureInfo.InvariantCulture);
             held.Expiration = held.Expiration?.AddYears(years);
             return Json(HttpStatusCode.OK, new JsonArray(item.DeepClone()));
         }
@@ -318,7 +326,7 @@ public sealed class StubNameAmServer : HttpMessageHandler
             return Json(HttpStatusCode.NotFound, new JsonObject { ["message"] = "Not found" });
         }
 
-        var change = JsonNode.Parse(body)!.AsObject();
+        var change = JsonNode.Parse(body).Present().AsObject();
         if (change["whoIsPrivacyStatus"] is { } privacy)
         {
             domain.WhoisPrivacy = (bool)privacy;
@@ -332,12 +340,13 @@ public sealed class StubNameAmServer : HttpMessageHandler
         if (change["nameServers"] is JsonArray nameServers)
         {
             domain.NameServers.Clear();
-            domain.NameServers.AddRange(nameServers.Select(server => (string)server!["hostname"]!));
+            var hostnames = nameServers.Select(server => (string?)server.Present()["hostname"] ?? string.Empty);
+            domain.NameServers.AddRange(hostnames);
         }
 
         if (change["records"] is JsonArray records)
         {
-            domain.Records = records.Select(record => record!.DeepClone().AsObject()).ToList();
+            domain.Records = records.Select(record => record.Present().DeepClone().AsObject()).ToList();
         }
 
         if (change["registrantContacts"] is JsonObject contact)

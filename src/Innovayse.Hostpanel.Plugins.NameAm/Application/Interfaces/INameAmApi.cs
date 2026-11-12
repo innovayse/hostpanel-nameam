@@ -12,9 +12,7 @@ public interface INameAmApi
     /// <param name="connection">The account and the address of the API.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The session, or <see langword="null"/> when Name.am rejected the account.</returns>
-    /// <exception cref="HttpRequestException">
-    /// The request failed or Name.am answered an error status that does not settle the account.
-    /// </exception>
-    /// <exception cref="InvalidOperationException">The answer was not the API of Name.am.</exception>
+    /// <exception cref="NameAmUnavailableException">Name.am gave no answer the plugin can use.</exception>
+    /// <exception cref="NameAmUnexpectedReplyException">The answer settles nothing about the account.</exception>
     Task<INameAmSession?> SignInAsync(NameAmConnection connection, CancellationToken ct);
 }

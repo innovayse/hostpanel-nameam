@@ -12,7 +12,7 @@ Tests come with the code, in the same change.
 | `Application/` | the registrar operations, the connection test and the SDK contract checks, against the real Infrastructure code and a stand-in Name.am |
 | `Infrastructure/` | the readers of the registrar's replies and the wire spelling of its API |
 | `Architecture/` | the layer rule, below |
-| `Fixtures/` | the stand-in Name.am, the transport, the harness, the capturing logger and the invented samples, documented like any other code |
+| `Fixtures/` | the stand-in Name.am, the scripted handler and streams, the transport, the harness, the capturing logger, the invented samples and `Presence` (no `!` in a test), documented like any other code |
 | `Support/` | `PluginFiles`: the one place the tests read repository files, such as the root, the manifest, the changelog, images and the WebP header |
 
 `PluginManifestTests`, `PluginListingTests`, `ReleaseMetadataTests` and `OwnershipTests` stay at the root of the test project.
@@ -20,7 +20,7 @@ Tests come with the code, in the same change.
 ## No network, no host, no mocks of our own code
 
 - Name.am is replaced by an in-process HTTP handler behind the SDK's `IPanelTransport`. It keeps the domains of an invented account, so a repeat meets the state the first call left. A test never calls the real registrar and never needs real credentials.
-- One assertion style: FluentAssertions in every test, never `Assert.*`. A test that expects an exception names its exact type (`ThrowExactlyAsync<T>`), never `Exception`.
+- One assertion style: FluentAssertions in every test, never `Assert.*`. A test that expects an exception names its exact type (`ThrowExactlyAsync<T>` or `ThrowExactly<T>`), never a base type. A test never uses the null-forgiving operator: a value it expects is taken with `Present()`. A status is an `HttpStatusCode` and a media type comes from `MediaTypeNames`. The deadline runs on a `FakeTimeProvider`.
 - Do not mock our own types. Use the real plugin and the real client with a fake for the outside edge (the HTTP transport).
 - Fixtures contain invented servers, users and keys that cannot work anywhere.
 

@@ -1,14 +1,16 @@
 using System.Text.Json.Nodes;
 using Hostpanel.Sdk.Plugins.Enums;
 using Hostpanel.Sdk.Plugins.Registrar;
+using Innovayse.Hostpanel.Plugins.NameAm.Domain;
+using Innovayse.Hostpanel.Plugins.NameAm.Domain.Enums;
 using Innovayse.Hostpanel.Plugins.NameAm.Tests.Fixtures;
 
 namespace Innovayse.Hostpanel.Plugins.NameAm.Tests.Application;
 
 /// <summary>
-/// The DNS operations, against the stand-in Name.am. Name.am has no call for a single record, so a change
-/// writes the whole zone back: these tests pin that the records the plugin did not touch survive, and that
-/// a zone it cannot read is never written.
+/// The DNS operations, against the stand-in Name.am. Name.am has no call for a single record, so a change writes the
+/// whole zone back: these tests pin that the records the plugin did not touch survive, and that a zone it cannot read
+/// is never written.
 /// </summary>
 public sealed class NameAmDnsTests
 {
@@ -59,7 +61,7 @@ public sealed class NameAmDnsTests
     /// <returns>The body of the write.</returns>
     private static JsonNode WriteBody(NameAmHarness harness)
     {
-        return harness.Server.Requests.Single(request => request.Method == "PUT").Json!;
+        return harness.Server.Requests.Single(request => request.Method == "PUT").Json.Present();
     }
 
     /// <summary>Reads the records of the one zone write the plugin sent.</summary>
@@ -67,7 +69,7 @@ public sealed class NameAmDnsTests
     /// <returns>The type, host, value and time to live of each record, in order.</returns>
     private static IReadOnlyList<(string Type, string Host, string Value, int Ttl)> Written(NameAmHarness harness)
     {
-        var records = WriteBody(harness)["records"]!.AsArray();
+        var records = WriteBody(harness)["records"].Present().AsArray();
         return records.Select(ReadWritten).ToList();
     }
 
@@ -76,7 +78,12 @@ public sealed class NameAmDnsTests
     /// <returns>The type, host, value and time to live.</returns>
     private static (string Type, string Host, string Value, int Ttl) ReadWritten(JsonNode? record)
     {
-        return ((string)record!["type"]!, (string)record["name"]!, (string)record["content"]!, (int)record["ttl"]!);
+        var written = record.Present();
+        return (
+            (string?)written["type"] ?? string.Empty,
+            (string?)written["name"] ?? string.Empty,
+            (string?)written["content"] ?? string.Empty,
+            (int?)written["ttl"] ?? 0);
     }
 
     /// <summary>
@@ -93,7 +100,7 @@ public sealed class NameAmDnsTests
 
         var web = new RegistrarDnsRecord(null, RegistrarDnsRecordType.A, "www", "192.0.2.1", 300, null);
         var mail = new RegistrarDnsRecord(null, RegistrarDnsRecordType.Mx, "@", "mail.example.test", 3600, 10);
-        result.Value!.Should().Equal(web, mail);
+        result.Value.Present().Should().Equal(web, mail);
     }
 
     /// <summary>A domain the account does not hold has no records to list.</summary>
@@ -109,8 +116,8 @@ public sealed class NameAmDnsTests
     }
 
     /// <summary>
-    /// Adding a record writes the whole zone: every record read comes back,
-    /// the unknown type included, each as a create.
+    /// Adding a record writes the whole zone: every record read comes back, the unknown type included, each as a
+    /// create.
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
@@ -123,7 +130,8 @@ public sealed class NameAmDnsTests
 
         result.Outcome.Should().Be(PanelOperationOutcome.Succeeded);
         Written(harness).Select(written => written.Type).Should().Equal("A", "MX", "CAA", "TXT");
-        var actions = WriteBody(harness)["records"]!.AsArray().Select(item => (string?)item!["action"]);
+        var written = WriteBody(harness)["records"].Present().AsArray();
+        var actions = written.Select(item => (string?)item.Present()["action"]);
         actions.Should().OnlyContain(action => action == "CREATE");
     }
 
@@ -157,8 +165,8 @@ public sealed class NameAmDnsTests
     }
 
     /// <summary>
-    /// A zone with a record that cannot be read, or that the list leaves out, is never written back, because the
-    /// write would lose records.
+    /// A zone with a record that cannot be read, or that the list leaves out, is never written back, because the write
+    /// would lose records.
     /// </summary>
     /// <param name="omitList">
     /// Whether the list leaves the records out; otherwise it holds a record without a value.
@@ -176,7 +184,8 @@ public sealed class NameAmDnsTests
 
         var act = () => harness.Plugin.AddDnsRecordAsync(Adding(record), Ct);
 
-        await act.Should().ThrowExactlyAsync<InvalidOperationException>();
+        var thrown = await act.Should().ThrowExactlyAsync<NameAmUnexpectedReplyException>();
+        thrown.Which.Kind.Should().Be(NameAmUnexpectedKind.UnreadableZone);
         harness.Server.Requests.Should().NotContain(request => request.Method == "PUT");
     }
 
@@ -216,8 +225,8 @@ public sealed class NameAmDnsTests
     }
 
     /// <summary>
-    /// A delete removes the record, keeps the others, and a delete of a record that is gone
-    /// is already applied and writes nothing.
+    /// A delete removes the record, keeps the others, and a delete of a record that is gone is already applied and
+    /// writes nothing.
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
@@ -232,8 +241,8 @@ public sealed class NameAmDnsTests
         first.Outcome.Should().Be(PanelOperationOutcome.Succeeded);
         second.Outcome.Should().Be(PanelOperationOutcome.AlreadyApplied);
         harness.Server.Requests.Count(request => request.Method == "PUT").Should().Be(1);
-        var remaining = harness.Server.Find(NameAmSamples.DomainName)!.Records!;
-        remaining.Select(record => (string)record["type"]!).Should().Equal("A", "CAA");
+        var remaining = harness.Server.Find(NameAmSamples.DomainName).Present().Records.Present();
+        remaining.Select(record => (string?)record["type"]).Should().Equal("A", "CAA");
     }
 
     /// <summary>A delete on a domain the account does not hold is not found.</summary>

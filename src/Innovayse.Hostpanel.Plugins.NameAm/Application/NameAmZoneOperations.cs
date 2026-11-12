@@ -3,6 +3,7 @@ using Hostpanel.Sdk.Plugins.Registrar;
 using Hostpanel.Sdk.Plugins.Results;
 using Innovayse.Hostpanel.Plugins.NameAm.Application.Interfaces;
 using Innovayse.Hostpanel.Plugins.NameAm.Domain;
+using Innovayse.Hostpanel.Plugins.NameAm.Domain.Enums;
 using Microsoft.Extensions.Logging;
 using ActionResult = Hostpanel.Sdk.Plugins.Results.OperationResult<Hostpanel.Sdk.Plugins.Enums.RegistrarRefusalReason>;
 
@@ -15,12 +16,6 @@ namespace Innovayse.Hostpanel.Plugins.NameAm.Application;
 /// </summary>
 internal sealed class NameAmZoneOperations
 {
-    /// <summary>
-    /// The fixed phrase for a zone that cannot be written back safely; nothing from Name.am is repeated.
-    /// </summary>
-    private const string UnreadableZone =
-        "The DNS zone holds a record that could not be read, so it was not rewritten.";
-
     /// <summary>Opens the session every operation needs.</summary>
     private readonly NameAmSessionRunner _runner;
 
@@ -173,12 +168,12 @@ internal sealed class NameAmZoneOperations
 
     /// <summary>Stops a change of the zone when the zone holds a record that a write would lose.</summary>
     /// <param name="domain">The domain as the account lists it.</param>
-    /// <exception cref="InvalidOperationException">The zone holds a record that could not be read.</exception>
+    /// <exception cref="NameAmUnexpectedReplyException">The zone holds a record that could not be read.</exception>
     private static void RequireReadableZone(NameAmDomain domain)
     {
         if (domain.HasUnreadableRecords)
         {
-            throw new InvalidOperationException(UnreadableZone);
+            throw new NameAmUnexpectedReplyException(NameAmUnexpectedKind.UnreadableZone);
         }
     }
 

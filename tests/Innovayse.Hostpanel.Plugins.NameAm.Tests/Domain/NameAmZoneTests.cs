@@ -12,8 +12,8 @@ public sealed class NameAmZoneTests
     private static readonly NameAmZoneRecord Caa = new("CAA", "@", "0 issue ca", 3600, null);
 
     /// <summary>
-    /// Two records are the same record when type, host and value agree,
-    /// whatever the case of the type and host and the time to live.
+    /// Two records are the same record when type, host and value agree, whatever the case of the type and host and the
+    /// time to live.
     /// </summary>
     [Fact]
     public void IsSameRecord_IgnoresTheCaseOfTypeAndHostAndTheTimeToLive()

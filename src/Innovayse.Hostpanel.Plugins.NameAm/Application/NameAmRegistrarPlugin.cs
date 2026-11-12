@@ -4,6 +4,7 @@ using Hostpanel.Sdk.Plugins.Provisioning;
 using Hostpanel.Sdk.Plugins.Registrar;
 using Hostpanel.Sdk.Plugins.Results;
 using Innovayse.Hostpanel.Plugins.NameAm.Infrastructure;
+using Innovayse.Hostpanel.Plugins.NameAm.Infrastructure.Configuration;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 
@@ -16,13 +17,13 @@ namespace Innovayse.Hostpanel.Plugins.NameAm.Application;
 /// configuration and its transport.
 /// </summary>
 /// <remarks>
-/// The plugin keeps no state between calls. The account arrives with each call, and each operation signs
-/// in to Name.am for itself. A refusal, a domain the account does not hold and an operation Name.am does
-/// not have are outcomes; the plugin throws only when it does not know what happened. Name.am has no
-/// e-mail forwarding and no switch for DNS management or automatic renewal, so the plugin does not
-/// implement <see cref="IRegistrarEmailForwardingPlugin"/> or <see cref="IRegistrarDnsManagementPlugin"/>
-/// and answers not supported for automatic renewal and for cancelling a transfer. A secret, a contact
-/// detail and the text of Name.am never reach a result, a log line or an exception message.
+/// The plugin keeps no state between calls. The account arrives with each call, and each operation signs in to Name.am
+/// for itself. A refusal, a domain the account does not hold and an operation Name.am does not have are outcomes; the
+/// plugin throws only when it does not know what happened. Name.am has no e-mail forwarding and no switch for DNS
+/// management or automatic renewal, so the plugin does not implement <see cref="IRegistrarEmailForwardingPlugin"/> or
+/// <see cref="IRegistrarDnsManagementPlugin"/> and answers not supported for automatic renewal and for cancelling a
+/// transfer. A secret, a contact detail and the text of Name.am never reach a result, a log line or an exception
+/// message.
 /// </remarks>
 public sealed class NameAmRegistrarPlugin : RegistrarProviderBase, IRegistrarOperationsPlugin, IRegistrarWhoisPlugin
 {
@@ -49,9 +50,26 @@ public sealed class NameAmRegistrarPlugin : RegistrarProviderBase, IRegistrarOpe
         IConfiguration configuration,
         ILogger<NameAmRegistrarPlugin> logger,
         IPanelTransport transport)
+        : this(configuration, logger, transport, NameAmLimits.ResponseDeadline, TimeProvider.System)
+    {
+    }
+
+    /// <summary>Initializes the plugin with the deadline and the clock chosen by the caller.</summary>
+    /// <param name="configuration">Composed configuration carrying the plugin settings.</param>
+    /// <param name="logger">Structured logger, also used by the Name.am client.</param>
+    /// <param name="transport">The host's transport, the only way the plugin reaches Name.am.</param>
+    /// <param name="deadline">The longest a whole call may take.</param>
+    /// <param name="time">The clock the deadline of a call runs on.</param>
+    internal NameAmRegistrarPlugin(
+        IConfiguration configuration,
+        ILogger<NameAmRegistrarPlugin> logger,
+        IPanelTransport transport,
+        TimeSpan deadline,
+        TimeProvider time)
         : base(PluginId, configuration, logger)
     {
-        _runner = new NameAmSessionRunner(new NameAmApiClient(transport, logger), logger);
+        var http = new NameAmHttp(transport, deadline, time);
+        _runner = new NameAmSessionRunner(new NameAmApiClient(http, logger), logger);
         _orders = new NameAmOrderOperations(_runner, logger);
         _domains = new NameAmDomainOperations(_runner);
         _zones = new NameAmZoneOperations(_runner, logger);

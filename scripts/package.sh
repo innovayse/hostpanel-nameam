@@ -5,13 +5,14 @@
 # Usage: scripts/package.sh <output-dir>
 #
 # The folder holds exactly seven things: the plugin assembly, plugin.json, CHANGELOG.md, assets/icon.svg (the icon
-# plugin.json names), the licence, the NOTICE and screenshots/ (the images the marketplace shows, read from the package). Never copy the build output wholesale. That folder also holds Hostpanel.Sdk.dll
-# and the Microsoft.Extensions.* assemblies; the host refuses a package that carries an assembly it already provides
-# (PLUGIN_HOST_ASSEMBLY_REFUSED), and a second copy of the SDK would give the process two distinct plugin contracts after
-# which every cast in the host fails.
+# plugin.json names), the licence, the NOTICE and screenshots/ (the images the marketplace shows, read from the
+# package). Never copy the build output wholesale. That folder also holds Hostpanel.Sdk.dll and the
+# Microsoft.Extensions.* assemblies; the host refuses a package that carries an assembly it already provides
+# (PLUGIN_HOST_ASSEMBLY_REFUSED), and a second copy of the SDK would give the process two distinct plugin contracts
+# after which every cast in the host fails.
 #
-# Run it after `dotnet build src/Innovayse.Hostpanel.Plugins.NameAm -c Release`. It never signs: the signature is added by
-# the release workflow, which is the only place the private key exists.
+# Run it after `dotnet build src/Innovayse.Hostpanel.Plugins.NameAm -c Release`. It never signs: the signature is
+# added by the release workflow, which is the only place the private key exists.
 set -eu
 
 if [ "$#" -ne 1 ]; then
@@ -23,7 +24,8 @@ out="$1"
 build="src/Innovayse.Hostpanel.Plugins.NameAm/bin/Release/net8.0"
 
 if [ ! -f "$build/Innovayse.Hostpanel.Plugins.NameAm.dll" ]; then
-  echo "$build/Innovayse.Hostpanel.Plugins.NameAm.dll is missing: build src/Innovayse.Hostpanel.Plugins.NameAm in Release first." >&2
+  echo "$build/Innovayse.Hostpanel.Plugins.NameAm.dll is missing:" >&2
+  echo "build src/Innovayse.Hostpanel.Plugins.NameAm in Release first." >&2
   exit 1
 fi
 

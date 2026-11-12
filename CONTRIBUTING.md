@@ -8,4 +8,4 @@ Thank you for helping. Before you change anything, read the [rules](rules/README
 - Keep a change small and focused, with a line in `CHANGELOG.md` when behaviour changes.
 - Never put credentials, real server addresses or API keys or signing keys in an issue, a pull request or a fixture.
 
-By contributing you agree your work is released under the AGPL-3.0 licence of this repository.
+By contributing you agree your work is released under the AGPL-3.0-or-later licence of this repository.

@@ -2,13 +2,15 @@ using System.Net;
 using System.Text.Json.Nodes;
 using Hostpanel.Sdk.Plugins.Enums;
 using Hostpanel.Sdk.Plugins.Registrar;
+using Innovayse.Hostpanel.Plugins.NameAm.Domain;
+using Innovayse.Hostpanel.Plugins.NameAm.Domain.Enums;
 using Innovayse.Hostpanel.Plugins.NameAm.Tests.Fixtures;
 
 namespace Innovayse.Hostpanel.Plugins.NameAm.Tests.Application;
 
 /// <summary>
-/// The operations on a domain the account holds, against the stand-in Name.am: the request each one
-/// sends and what each answer becomes.
+/// The operations on a domain the account holds, against the stand-in Name.am: the request each one sends and what each
+/// answer becomes.
 /// </summary>
 public sealed class NameAmDomainTests
 {
@@ -134,8 +136,8 @@ public sealed class NameAmDomainTests
     }
 
     /// <summary>
-    /// An empty list or a blank nameserver is refused without a request,
-    /// because it would leave the domain without a delegation.
+    /// An empty list or a blank nameserver is refused without a request, because it would leave the domain without a
+    /// delegation.
     /// </summary>
     /// <param name="first">The first nameserver, or <see langword="null"/> for an empty list.</param>
     /// <returns>A task that completes when the test has run.</returns>
@@ -173,30 +175,106 @@ public sealed class NameAmDomainTests
         forbidden.Reason.Should().Be(RegistrarRefusalReason.AccessDenied);
     }
 
-    /// <summary>A change that Name.am fails with a server error throws, and nothing is refused.</summary>
+    /// <summary>
+    /// A 402 and a 409 on a change are a refusal with the reason that fits the thing changed, not a purchase outcome
+    /// such as insufficient funds or an unavailable name.
+    /// </summary>
+    /// <param name="status">The status Name.am answers the change with.</param>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Theory]
+    [InlineData(HttpStatusCode.PaymentRequired)]
+    [InlineData(HttpStatusCode.Conflict)]
+    public async Task Change_WhenPaymentIsRequiredOrTheStateConflicts_IsRefusedWithTheFittingReason(
+        HttpStatusCode status)
+    {
+        var harness = HarnessWithDomain();
+        harness.Server.Script(HttpMethod.Put, DomainPath, StubReply.Json(status, "{}"));
+
+        var result = await harness.Plugin.SetNameserversAsync(Nameservers(["ns1.example.test"]), Ct);
+
+        result.Reason.Should().Be(RegistrarRefusalReason.NameserverInvalid);
+    }
+
+    /// <summary>
+    /// A 200 answer that holds an error object is a refusal, not a change that went through, and its words are never
+    /// logged.
+    /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
-    public async Task Change_WhenTheServerFails_ThrowsAnHttpRequestException()
+    public async Task Change_WhenTheBodyReportsAnError_IsRefusedAndNeverReportedDone()
+    {
+        var harness = HarnessWithDomain();
+        harness.Server.Script(HttpMethod.Put, DomainPath, StubReply.Ok("""{"message":"Domain is locked"}"""));
+
+        var result = await harness.Plugin.SetWhoisPrivacyAsync(NameAmSamples.Flag(true), Ct);
+
+        result.Outcome.Should().Be(PanelOperationOutcome.Refused);
+        harness.Log.Messages.Should().NotBeEmpty().And.NotContain(line => line.Contains("Domain is locked"));
+    }
+
+    /// <summary>A 200 answer that is not an object proves no change, so the call throws.</summary>
+    /// <param name="body">The body Name.am answers the change with.</param>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Theory]
+    [InlineData("null")]
+    [InlineData("\"done\"")]
+    [InlineData("42")]
+    public async Task Change_WhenTheBodyIsNotAnObject_Throws(string body)
+    {
+        var harness = HarnessWithDomain();
+        harness.Server.Script(HttpMethod.Put, DomainPath, StubReply.Ok(body));
+
+        var act = () => harness.Plugin.SetWhoisPrivacyAsync(NameAmSamples.Flag(true), Ct);
+
+        var thrown = await act.Should().ThrowExactlyAsync<NameAmUnexpectedReplyException>();
+        thrown.Which.Kind.Should().Be(NameAmUnexpectedKind.NotApi);
+    }
+
+    /// <summary>A change that Name.am fails with a server error throws as unavailable and refuses nothing.</summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task Change_WhenTheServerFails_ThrowsUnavailable()
     {
         var harness = HarnessWithDomain();
         harness.Server.Script(HttpMethod.Put, DomainPath, StubReply.Json(HttpStatusCode.InternalServerError, "{}"));
 
         var act = () => harness.Plugin.SetWhoisPrivacyAsync(NameAmSamples.Flag(true), Ct);
 
-        await act.Should().ThrowExactlyAsync<HttpRequestException>();
+        var thrown = await act.Should().ThrowExactlyAsync<NameAmUnavailableException>();
+        thrown.Which.Kind.Should().Be(NameAmUnavailableKind.ServerError);
+    }
+
+    /// <summary>A status that is a wrong route proves no change, so the call throws.</summary>
+    /// <param name="status">The status Name.am answers the change with.</param>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Theory]
+    [InlineData(HttpStatusCode.MethodNotAllowed)]
+    [InlineData(HttpStatusCode.Gone)]
+    [InlineData(HttpStatusCode.UnsupportedMediaType)]
+    public async Task Change_WhenTheRouteIsWrong_Throws(HttpStatusCode status)
+    {
+        var harness = HarnessWithDomain();
+        harness.Server.Script(HttpMethod.Put, DomainPath, StubReply.Json(status, "{}"));
+
+        var act = () => harness.Plugin.SetWhoisPrivacyAsync(NameAmSamples.Flag(true), Ct);
+
+        var thrown = await act.Should().ThrowExactlyAsync<NameAmUnexpectedReplyException>();
+        thrown.Which.Kind.Should().Be(NameAmUnexpectedKind.UnexpectedStatus);
+        thrown.Which.Status.Should().Be((int)status);
     }
 
     /// <summary>A 200 that is a page of some other service proves no change, so the call throws.</summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
-    public async Task Change_WhenTheAnswerIsNotTheApi_ThrowsAnInvalidOperationException()
+    public async Task Change_WhenTheAnswerIsNotTheApi_ThrowsUnexpectedReply()
     {
         var harness = HarnessWithDomain();
         harness.Server.Script(HttpMethod.Put, DomainPath, StubReply.Html("<html>maintenance</html>"));
 
         var act = () => harness.Plugin.SetWhoisPrivacyAsync(NameAmSamples.Flag(true), Ct);
 
-        await act.Should().ThrowExactlyAsync<InvalidOperationException>();
+        var thrown = await act.Should().ThrowExactlyAsync<NameAmUnexpectedReplyException>();
+        thrown.Which.Kind.Should().Be(NameAmUnexpectedKind.NotApi);
     }
 
     /// <summary>Automatic renewal and the cancelling of a transfer are not supported and send nothing.</summary>
@@ -215,15 +293,15 @@ public sealed class NameAmDomainTests
     }
 
     /// <summary>
-    /// The authorization code is read from the domain, a domain with no code is refused,
-    /// and an unknown domain is not found.
+    /// The authorization code is read from the domain, a domain with no code is refused, and an unknown domain is not
+    /// found.
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
     public async Task GetEppCode_ReadsTheCode()
     {
         var harness = HarnessWithDomain();
-        var domain = harness.Server.Find(NameAmSamples.DomainName)!;
+        var domain = harness.Server.Find(NameAmSamples.DomainName).Present();
         domain.TransferCode = "stub-epp-2";
 
         var found = await harness.Plugin.GetEppCodeAsync(NameAmSamples.DomainContext(), Ct);
@@ -231,7 +309,7 @@ public sealed class NameAmDomainTests
         var none = await harness.Plugin.GetEppCodeAsync(NameAmSamples.DomainContext(), Ct);
         var unknown = await harness.Plugin.GetEppCodeAsync(NameAmSamples.DomainContext("ghost.am"), Ct);
 
-        found.Value!.Code.Should().Be("stub-epp-2");
+        found.Value.Present().Code.Should().Be("stub-epp-2");
         none.Reason.Should().Be(RegistrarRefusalReason.Other);
         unknown.Outcome.Should().Be(PanelOperationOutcome.NotFound);
     }
@@ -244,7 +322,7 @@ public sealed class NameAmDomainTests
     public async Task GetContact_ReadsTheRegistrant()
     {
         var harness = HarnessWithDomain();
-        harness.Server.Find(NameAmSamples.DomainName)!.Contact = new JsonObject
+        harness.Server.Find(NameAmSamples.DomainName).Present().Contact = new JsonObject
         {
             ["firstName"] = "Ani",
             ["lastName"] = "Hakobyan",
@@ -257,8 +335,8 @@ public sealed class NameAmDomainTests
 
         var result = await harness.Plugin.GetContactAsync(NameAmSamples.DomainContext(), Ct);
 
-        result.Value!.FirstName.Should().Be("Ani");
-        result.Value.Organization.Should().BeNull();
+        result.Value.Present().FirstName.Should().Be("Ani");
+        result.Value.Present().Organization.Should().BeNull();
         result.Value.Address2.Should().BeNull();
         result.Value.PostalCode.Should().Be("0010");
         result.Value.Phone.Should().BeEmpty();
@@ -287,16 +365,16 @@ public sealed class NameAmDomainTests
 
         await harness.Plugin.SetContactAsync(ContactChange(NameAmSamples.Contact), Ct);
 
-        var body = Change(harness).Json!;
+        var body = Change(harness).Json.Present();
         foreach (var role in ContactRoles)
         {
-            ((string)body[role]!["email"]!).Should().Be(NameAmSamples.ContactEmail);
+            ((string?)body[role].Present()["email"]).Should().Be(NameAmSamples.ContactEmail);
         }
     }
 
     /// <summary>
-    /// An incomplete contact is refused as invalid without a request,
-    /// and Name.am turning a contact down gives the same reason.
+    /// An incomplete contact is refused as invalid without a request, and Name.am turning a contact down gives the same
+    /// reason.
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
@@ -323,7 +401,7 @@ public sealed class NameAmDomainTests
     public async Task GetWhois_NamesTheRegistrant()
     {
         var harness = HarnessWithDomain();
-        var domain = harness.Server.Find(NameAmSamples.DomainName)!;
+        var domain = harness.Server.Find(NameAmSamples.DomainName).Present();
         var contact = new JsonObject { ["firstName"] = "Ani", ["lastName"] = "Hakobyan" };
         domain.Contact = contact;
 
@@ -331,11 +409,11 @@ public sealed class NameAmDomainTests
         contact["organization"] = "Example LLC";
         var organisation = await harness.Plugin.GetWhoisAsync(Whois(NameAmSamples.DomainName), Ct);
 
-        person.Value!.Registrant.Should().Be("Ani Hakobyan");
+        person.Value.Present().Registrant.Should().Be("Ani Hakobyan");
         person.Value.Registrar.Should().Be("Name.am");
         person.Value.CreatedAt.Should().Be(new DateTimeOffset(2024, 3, 15, 0, 0, 0, TimeSpan.Zero));
         person.Value.ExpiresAt.Should().Be(new DateTimeOffset(2027, 3, 15, 0, 0, 0, TimeSpan.Zero));
-        organisation.Value!.Registrant.Should().Be("Example LLC");
+        organisation.Value.Present().Registrant.Should().Be("Example LLC");
     }
 
     /// <summary>A WHOIS answer is not made up: a domain without dates throws.</summary>
@@ -344,11 +422,12 @@ public sealed class NameAmDomainTests
     public async Task GetWhois_WithoutDates_Throws()
     {
         var harness = HarnessWithDomain();
-        harness.Server.Find(NameAmSamples.DomainName)!.Expiration = null;
+        harness.Server.Find(NameAmSamples.DomainName).Present().Expiration = null;
 
         var act = () => harness.Plugin.GetWhoisAsync(Whois(NameAmSamples.DomainName), Ct);
 
-        await act.Should().ThrowExactlyAsync<InvalidOperationException>();
+        var thrown = await act.Should().ThrowExactlyAsync<NameAmUnexpectedReplyException>();
+        thrown.Which.Kind.Should().Be(NameAmUnexpectedKind.UnreadableWhois);
     }
 
     /// <summary>A name the account does not hold is not found.</summary>

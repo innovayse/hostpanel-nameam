@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Mime;
 
 namespace Innovayse.Hostpanel.Plugins.NameAm.Tests.Fixtures;
 
@@ -17,7 +18,7 @@ public sealed record StubReply(HttpStatusCode Status, string Body, string MediaT
     /// <returns>The reply.</returns>
     public static StubReply Json(HttpStatusCode status, string body)
     {
-        return new StubReply(status, body, "application/json", false);
+        return new StubReply(status, body, MediaTypeNames.Application.Json, false);
     }
 
     /// <summary>Builds a JSON answer with status 200.</summary>
@@ -35,13 +36,13 @@ public sealed record StubReply(HttpStatusCode Status, string Body, string MediaT
     /// <returns>The reply.</returns>
     public static StubReply Html(string body)
     {
-        return new StubReply(HttpStatusCode.OK, body, "text/html", false);
+        return new StubReply(HttpStatusCode.OK, body, MediaTypeNames.Text.Html, false);
     }
 
     /// <summary>Builds the failure of a server that cannot be reached.</summary>
     /// <returns>The reply.</returns>
     public static StubReply Down()
     {
-        return new StubReply(HttpStatusCode.OK, string.Empty, "text/plain", true);
+        return new StubReply(HttpStatusCode.OK, string.Empty, MediaTypeNames.Text.Plain, true);
     }
 }

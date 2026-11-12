@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Innovayse.Hostpanel.Plugins.NameAm.Tests.Fixtures;
 using Innovayse.Hostpanel.Plugins.NameAm.Tests.Support;
 
 namespace Innovayse.Hostpanel.Plugins.NameAm.Tests;
@@ -22,7 +23,7 @@ public sealed class ReleaseMetadataTests
     /// <summary>
     /// The one licence identifier of the plugin: in the manifest, in the README, and agreeing with the LICENSE.
     /// </summary>
-    private const string LicenceId = "AGPL-3.0";
+    private const string LicenceId = "AGPL-3.0-or-later";
 
     /// <summary>The permission names a manifest may declare.</summary>
     private static readonly string[] KnownPermissions =
@@ -66,6 +67,27 @@ public sealed class ReleaseMetadataTests
         Text(manifest, "license").Should().Be(LicenceId);
     }
 
+    /// <summary>
+    /// The contributing guide names the same licence identifier as the manifest, so a contribution is released under
+    /// the licence the plugin ships with.
+    /// </summary>
+    [Fact]
+    public void Contributing_NamesTheLicenceOfTheManifest()
+    {
+        using var manifest = PluginFiles.ReadManifestDocument();
+
+        PluginFiles.ReadText("CONTRIBUTING.md").Should().Contain(Text(manifest, "license").Present());
+    }
+
+    /// <summary>The notice names the same licence identifier as the manifest.</summary>
+    [Fact]
+    public void Notice_NamesTheLicenceOfTheManifest()
+    {
+        using var manifest = PluginFiles.ReadManifestDocument();
+
+        PluginFiles.ReadText("NOTICE").Should().Contain(Text(manifest, "license").Present());
+    }
+
     /// <summary>The README names the same licence identifier as the manifest, so the two cannot disagree.</summary>
     [Fact]
     public void Readme_NamesTheLicenceOfTheManifest()
@@ -76,8 +98,8 @@ public sealed class ReleaseMetadataTests
     }
 
     /// <summary>
-    /// The host range starts at a strict version, and an upper bound, when there is one,
-    /// is a strict version that is not below it.
+    /// The host range starts at a strict version, and an upper bound, when there is one, is a strict version that is
+    /// not below it.
     /// </summary>
     [Fact]
     public void Manifest_DeclaresAStrictHostVersionRange()
@@ -90,7 +112,7 @@ public sealed class ReleaseMetadataTests
         if (maximum is not null)
         {
             maximum.Should().MatchRegex(StrictVersion.ToString());
-            Version.Parse(maximum).Should().BeGreaterThanOrEqualTo(Version.Parse(minimum!));
+            Version.Parse(maximum).Should().BeGreaterThanOrEqualTo(Version.Parse(minimum.Present()));
         }
     }
 
@@ -121,8 +143,8 @@ public sealed class ReleaseMetadataTests
     }
 
     /// <summary>
-    /// The changelog has a section for the version being released, long enough
-    /// for the marketplace to accept it as release notes.
+    /// The changelog has a section for the version being released, long enough for the marketplace to accept it as
+    /// release notes.
     /// </summary>
     [Fact]
     public void Changelog_HasReleaseNotesForTheVersion()

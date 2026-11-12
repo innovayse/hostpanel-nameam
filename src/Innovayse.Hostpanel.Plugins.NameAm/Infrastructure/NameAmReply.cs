@@ -1,4 +1,7 @@
 using System.Net;
+using Innovayse.Hostpanel.Plugins.NameAm.Domain;
+using Innovayse.Hostpanel.Plugins.NameAm.Domain.Enums;
+using Innovayse.Hostpanel.Plugins.NameAm.Infrastructure.Enums;
 
 namespace Innovayse.Hostpanel.Plugins.NameAm.Infrastructure;
 
@@ -7,29 +10,19 @@ namespace Innovayse.Hostpanel.Plugins.NameAm.Infrastructure;
 /// <param name="Body">The response body, possibly empty.</param>
 internal sealed record NameAmReply(HttpStatusCode Status, string Body)
 {
-    /// <summary>Gets a value indicating whether the status is a success (2xx).</summary>
-    public bool IsSuccess => Status >= HttpStatusCode.OK && Status < HttpStatusCode.MultipleChoices;
+    /// <summary>Gets what the status means; every reader decides from this and from nothing else.</summary>
+    public NameAmStatusClass Class => NameAmStatuses.Classify(Status);
 
     /// <summary>
-    /// Gets a value indicating whether Name.am turned the request down outright: a 4xx other than a request timeout or
-    /// a rate limit. Nothing was processed then. Any other failure leaves the outcome unknown.
+    /// Throws unless the status is a success, with a fixed phrase that holds the status number and nothing Name.am
+    /// said.
     /// </summary>
-    public bool IsDefiniteRefusal =>
-        Status >= HttpStatusCode.BadRequest
-        && Status < HttpStatusCode.InternalServerError
-        && Status != HttpStatusCode.RequestTimeout
-        && Status != HttpStatusCode.TooManyRequests;
-
-    /// <summary>
-    /// Throws unless the status is a success, with a fixed phrase
-    /// that holds the status number and nothing Name.am said.
-    /// </summary>
-    /// <exception cref="HttpRequestException">The status is not a success.</exception>
-    public void EnsureSuccess()
+    /// <exception cref="NameAmUnexpectedReplyException">The status is not a success.</exception>
+    public void RequireSuccess()
     {
-        if (!IsSuccess)
+        if (Class != NameAmStatusClass.Success)
         {
-            throw new HttpRequestException($"Name.am answered HTTP {(int)Status}.", null, Status);
+            throw new NameAmUnexpectedReplyException(NameAmUnexpectedKind.UnexpectedStatus, (int)Status);
         }
     }
 }

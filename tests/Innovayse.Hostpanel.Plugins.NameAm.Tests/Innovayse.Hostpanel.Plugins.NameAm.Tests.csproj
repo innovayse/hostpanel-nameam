@@ -14,10 +14,15 @@
     </PackageReference>
     <PackageReference Include="FluentAssertions" />
     <PackageReference Include="Microsoft.Extensions.Configuration" />
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
   </ItemGroup>
 
   <ItemGroup>
-    <!-- No host fixture and no web server: the panel is stood in for by an in-process message handler behind the transport. -->
-    <ProjectReference Include="..\..\src\Innovayse.Hostpanel.Plugins.NameAm\Innovayse.Hostpanel.Plugins.NameAm.csproj" />
+    <!--
+      No host fixture and no web server: the panel is stood in for by an in-process message handler behind the
+      transport.
+    -->
+    <ProjectReference
+      Include="..\..\src\Innovayse.Hostpanel.Plugins.NameAm\Innovayse.Hostpanel.Plugins.NameAm.csproj" />
   </ItemGroup>
 </Project>

@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json.Nodes;
 using Hostpanel.Sdk.Plugins.Enums;
 using Hostpanel.Sdk.Plugins.Registrar;
+using Innovayse.Hostpanel.Plugins.NameAm.Domain;
 using Innovayse.Hostpanel.Plugins.NameAm.Tests.Fixtures;
 
 namespace Innovayse.Hostpanel.Plugins.NameAm.Tests.Application;
@@ -70,7 +71,7 @@ public sealed class NameAmRegistrarContractTests
             Ct);
 
         first.Outcome.Should().Be(PanelOperationOutcome.Succeeded);
-        first.Value!.RegistrarRef.Should().Be(NameAmSamples.DomainName);
+        first.Value.Present().RegistrarRef.Should().Be(NameAmSamples.DomainName);
         harness.Server.Purchases.Should().ContainSingle();
     }
 
@@ -89,7 +90,7 @@ public sealed class NameAmRegistrarContractTests
             Calls,
             Ct);
 
-        first.Value!.RequiresPolling.Should().BeTrue();
+        first.Value.Present().RequiresPolling.Should().BeTrue();
         harness.Server.Purchases.Should().ContainSingle();
     }
 
@@ -107,7 +108,7 @@ public sealed class NameAmRegistrarContractTests
             Ct);
 
         harness.Server.Purchases.Should().ContainSingle();
-        var expiry = harness.Server.Find(NameAmSamples.DomainName)!.Expiration;
+        var expiry = harness.Server.Find(NameAmSamples.DomainName).Present().Expiration;
         expiry.Should().Be(new DateTime(2028, 3, 15, 0, 0, 0, DateTimeKind.Utc));
     }
 
@@ -124,7 +125,7 @@ public sealed class NameAmRegistrarContractTests
 
         await RegistrarContract.AssertSetNameserversIsIdempotentAsync(harness.Plugin, context, Calls, Ct);
 
-        var written = harness.Server.Find(NameAmSamples.DomainName)!.NameServers;
+        var written = harness.Server.Find(NameAmSamples.DomainName).Present().NameServers;
         written.Should().Equal("ns1.example.test", "ns2.example.test");
     }
 
@@ -151,7 +152,7 @@ public sealed class NameAmRegistrarContractTests
             Calls,
             Ct);
 
-        var domain = harness.Server.Find(NameAmSamples.DomainName)!;
+        var domain = harness.Server.Find(NameAmSamples.DomainName).Present();
         domain.WhoisPrivacy.Should().BeTrue();
         domain.TransferLock.Should().BeFalse();
     }
@@ -167,8 +168,8 @@ public sealed class NameAmRegistrarContractTests
     }
 
     /// <summary>
-    /// Repeating an add, an update and a delete of a DNS record is a success every time
-    /// and leaves the other records alone.
+    /// Repeating an add, an update and a delete of a DNS record is a success every time and leaves the other records
+    /// alone.
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
@@ -196,9 +197,9 @@ public sealed class NameAmRegistrarContractTests
             Calls,
             Ct);
 
-        var records = harness.Server.Find(NameAmSamples.DomainName)!.Records!;
+        var records = harness.Server.Find(NameAmSamples.DomainName).Present().Records.Present();
         records.Should().ContainSingle();
-        ((int)records[0]["ttl"]!).Should().Be(600);
+        ((int?)records[0]["ttl"]).Should().Be(600);
     }
 
     /// <summary>Every read of a domain the account holds answers a value.</summary>
@@ -242,8 +243,8 @@ public sealed class NameAmRegistrarContractTests
     }
 
     /// <summary>
-    /// No context, result or log line of the plugin prints the password, the token,
-    /// the authorization code or a contact detail.
+    /// No context, result or log line of the plugin prints the password, the token, the authorization code or a contact
+    /// detail.
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
@@ -284,8 +285,8 @@ public sealed class NameAmRegistrarContractTests
             RegistrarContract.AssertHidesSecrets(value, secrets);
         }
 
-        failed.Should().BeOfType<HttpRequestException>();
-        RegistrarContract.AssertHidesSecrets(failed!, secrets);
+        failed.Should().BeOfType<NameAmUnavailableException>();
+        RegistrarContract.AssertHidesSecrets(failed.Present(), secrets);
         harness.Log.Messages.Should().NotBeEmpty();
         harness.Log.Messages.Should().NotContain(message => secrets.Any(secret => IsIn(message, secret)));
         harness.Log.Messages.Should().NotContain(message => IsIn(message, NameAmSamples.DomainName));

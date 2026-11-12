@@ -147,12 +147,21 @@ internal sealed class NameAmOrderOperations
     /// Renews a domain. The answer of Name.am carries no expiry, so a repeat after a lost answer is told apart by the
     /// expiry the domain list shows against the one the host held before the first call.
     /// </summary>
+    /// <remarks>
+    /// The SDK lets the host call without the expiry it held (<see cref="RegistrarRenewContext.CurrentExpiresAt"/> is
+    /// <see langword="null"/>). There is then nothing to compare, so the domain is renewed at once, and a repeat of
+    /// that call after an answer that was lost renews and charges again. Only a host that sends the expiry it held gets
+    /// the protection against a repeated charge.
+    /// </remarks>
     /// <param name="context">The account, the domain, the years and the expiry the host held.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>
-    /// The order, already applied for a domain that was renewed, not
-    /// found for a domain the account does not hold, or a refusal.
+    /// The order, already applied for a domain that was renewed, not found for a domain the account does not hold, or a
+    /// refusal.
     /// </returns>
+    /// <exception cref="NameAmUnexpectedReplyException">
+    /// The host holds an expiry but Name.am lists none, so a repeated renewal cannot be recognised.
+    /// </exception>
     public async Task<ValueResult<RegistrarOrder, RegistrarRefusalReason>> RenewAsync(
         RegistrarRenewContext context,
         CancellationToken ct)
@@ -181,23 +190,36 @@ internal sealed class NameAmOrderOperations
 
                 if (IsAlreadyRenewed(context, domain))
                 {
-                    var renewed = new RegistrarOrder(name.Full, domain.ExpiresAt, false);
-                    return ValueResult<RegistrarOrder, RegistrarRefusalReason>.AlreadyDone(renewed);
+                    return AlreadyRenewed(name.Full, domain);
                 }
 
                 var outcome = await session.PurchaseAsync(purchase, ct);
-                if (outcome != NameAmWriteOutcome.Accepted)
+                if (outcome == NameAmWriteOutcome.Accepted)
                 {
-                    // Holding the domain says nothing about whether it was renewed, so a refusal is never turned
-                    // into a success here.
-                    var reason = NameAmOutcomes.ReasonForPurchase(outcome, RegistrarRefusalReason.DomainUnavailable);
-                    return ValueResult<RegistrarOrder, RegistrarRefusalReason>.Refused(reason);
+                    // The answer carries no expiry: reporting none lets the host extend the one it holds, where now
+                    // plus the years would cost an early renewal its remaining days.
+                    var order = new RegistrarOrder(name.Full, null, false);
+                    return ValueResult<RegistrarOrder, RegistrarRefusalReason>.Done(order);
                 }
 
-                // The answer carries no expiry: reporting none lets the host extend the one it holds, where now plus
-                // the years would cost an early renewal its remaining days.
-                var order = new RegistrarOrder(name.Full, null, false);
-                return ValueResult<RegistrarOrder, RegistrarRefusalReason>.Done(order);
+                // A refusal can be an earlier attempt of the same renewal whose answer was lost, so the account is read
+                // again before the renewal is refused. Out of funds or not allowed says nothing about an earlier
+                // attempt.
+                if (outcome is NameAmWriteOutcome.Declined or NameAmWriteOutcome.DomainUnavailable)
+                {
+                    var listed = await session.FindDomainAsync(name.Full, ct);
+                    if (listed is not null && IsAlreadyRenewed(context, listed))
+                    {
+                        _logger.LogWarning(
+                            "Name.am refused a renewal but the listed expiry shows it went through; it is done.");
+                        return AlreadyRenewed(name.Full, listed);
+                    }
+                }
+
+                // Holding the domain says nothing about whether it was renewed, so a refusal is never turned into a
+                // success without the expiry showing it.
+                var reason = NameAmOutcomes.ReasonForPurchase(outcome, RegistrarRefusalReason.DomainUnavailable);
+                return ValueResult<RegistrarOrder, RegistrarRefusalReason>.Refused(reason);
             },
             ValueResult<RegistrarOrder, RegistrarRefusalReason>.Refused,
             ct);
@@ -207,8 +229,8 @@ internal sealed class NameAmOrderOperations
     /// <param name="context">The account and the domain.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>
-    /// The order, still polling until Name.am reports the domain
-    /// active, or not found while the account does not list it.
+    /// The order, still polling until Name.am reports the domain active, or not found while the account does not list
+    /// it.
     /// </returns>
     public async Task<ValueResult<RegistrarOrder, RegistrarRefusalReason>> CheckDomainActiveAsync(
         RegistrarDomainContext context,
@@ -253,9 +275,9 @@ internal sealed class NameAmOrderOperations
     }
 
     /// <summary>
-    /// Buys a registration or a transfer unless the account already holds the
-    /// domain. A refusal can be an earlier attempt of the same order whose answer
-    /// was lost, so after one the account is read again before the order is refused.
+    /// Buys a registration or a transfer unless the account already holds the domain. A refusal can be an earlier
+    /// attempt of the same order whose answer was lost, so after one the account is read again before the order is
+    /// refused.
     /// </summary>
     /// <param name="session">The signed in session.</param>
     /// <param name="purchase">The item to buy.</param>
@@ -316,15 +338,37 @@ internal sealed class NameAmOrderOperations
     /// </summary>
     /// <param name="context">The renewal.</param>
     /// <param name="domain">The domain as the account lists it.</param>
-    /// <returns><see langword="true"/> when an earlier call of this renewal evidently went through.</returns>
+    /// <returns>
+    /// <see langword="true"/> when an earlier call of this renewal evidently went through; <see langword="false"/> when
+    /// it did not, and also when the host held no expiry, because then there is nothing to compare with.
+    /// </returns>
+    /// <exception cref="NameAmUnexpectedReplyException">
+    /// The host holds an expiry but the domain is listed without one. Renewing blind could charge twice and refusing
+    /// would hide a renewal that happened, so the host retries.
+    /// </exception>
     private static bool IsAlreadyRenewed(RegistrarRenewContext context, NameAmDomain domain)
     {
-        if (context.CurrentExpiresAt is not { } before || domain.ExpiresAt is not { } listed)
+        if (context.CurrentExpiresAt is not { } before)
         {
             return false;
         }
 
+        if (domain.ExpiresAt is not { } listed)
+        {
+            throw new NameAmUnexpectedReplyException(NameAmUnexpectedKind.DomainShowsNoExpiry);
+        }
+
         return listed >= before.AddYears(context.Years);
+    }
+
+    /// <summary>Builds the order for a domain whose renewal already went through.</summary>
+    /// <param name="name">The domain name.</param>
+    /// <param name="domain">The domain as the account lists it.</param>
+    /// <returns>The order, already applied, with the expiry the account lists.</returns>
+    private static ValueResult<RegistrarOrder, RegistrarRefusalReason> AlreadyRenewed(string name, NameAmDomain domain)
+    {
+        var renewed = new RegistrarOrder(name, domain.ExpiresAt, false);
+        return ValueResult<RegistrarOrder, RegistrarRefusalReason>.AlreadyDone(renewed);
     }
 
     /// <summary>Converts the prices of one top level domain to the shape of the host.</summary>

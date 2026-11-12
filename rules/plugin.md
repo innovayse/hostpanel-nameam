@@ -36,7 +36,7 @@ src/Innovayse.Hostpanel.Plugins.<Name>/
 
 - A credential is never logged, never put in an exception message, never returned to the host and never present in a fixture that could work.
 - The registrar's own sentence is never returned or logged: it can carry a domain or a contact detail. A refusal is a `RegistrarRefusalReason`. A domain name, an account and a contact are not written to a log either.
-- An exception message is a fixed phrase. It carries no registrar text, request body or address.
+- An exception message is a fixed phrase. It carries no registrar text, request body or address. A failure whose result is not known is a `NameAmUnavailableException` (the transport, a rate limit, a server error, the deadline) or a `NameAmUnexpectedReplyException` (an answer that is not the API or proves nothing), each with a kind. The exception of the transport is never kept as an inner exception.
 
 ## The package
 

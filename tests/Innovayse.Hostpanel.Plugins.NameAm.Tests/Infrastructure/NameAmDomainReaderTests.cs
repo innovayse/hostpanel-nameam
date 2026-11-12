@@ -1,12 +1,14 @@
 using System.Text.Json;
 using Innovayse.Hostpanel.Plugins.NameAm.Domain;
+using Innovayse.Hostpanel.Plugins.NameAm.Domain.Enums;
 using Innovayse.Hostpanel.Plugins.NameAm.Infrastructure.Json;
+using Innovayse.Hostpanel.Plugins.NameAm.Tests.Fixtures;
 
 namespace Innovayse.Hostpanel.Plugins.NameAm.Tests.Infrastructure;
 
 /// <summary>
-/// Reading the domain list and the availability answer of Name.am,
-/// including the shapes that must not read as "no such domain".
+/// Reading the domain list and the availability answer of Name.am, including the shapes that must not read as "no such
+/// domain".
 /// </summary>
 public sealed class NameAmDomainReaderTests
 {
@@ -44,12 +46,12 @@ public sealed class NameAmDomainReaderTests
                "records":[{"type":"A","name":"www","content":"192.0.2.1","ttl":300,"priority":null},
                           {"type":"MX","content":"mail.example.test","ttl":60,"priority":10}]}]}
             """,
-            "example.am")!;
+            "example.am").Present();
 
         domain.IsActive.Should().BeTrue();
         domain.RegisteredAt.Should().Be(new DateTimeOffset(2024, 3, 15, 0, 0, 0, TimeSpan.Zero));
         domain.ExpiresAt.Should().Be(new DateTimeOffset(2027, 3, 15, 0, 0, 0, TimeSpan.Zero));
-        domain.Registrant!.PostalCode.Should().Be("0010");
+        domain.Registrant.Present().PostalCode.Should().Be("0010");
         domain.HasUnreadableRecords.Should().BeFalse();
         var records = domain.Zone.Records.Select(ReadRecord);
         records.Should().Equal(
@@ -64,7 +66,7 @@ public sealed class NameAmDomainReaderTests
         const string pending = """{"docs":[{"domain":"example","tld":"am","status":"pending","records":[]}]}""";
 
         Find("""{"docs":[{"domain":"other","tld":"am"}]}""", "example.am").Should().BeNull();
-        Find(pending, "example.am")!.IsActive.Should().BeFalse();
+        Find(pending, "example.am").Present().IsActive.Should().BeFalse();
     }
 
     /// <summary>Dates that cannot be read are absent, never a guess.</summary>
@@ -74,7 +76,7 @@ public sealed class NameAmDomainReaderTests
         const string page =
             """{"docs":[{"domain":"example","tld":"am","registered":"soon","expiration":7,"records":[]}]}""";
 
-        var domain = Find(page, "example.am")!;
+        var domain = Find(page, "example.am").Present();
 
         domain.RegisteredAt.Should().BeNull();
         domain.ExpiresAt.Should().BeNull();
@@ -97,7 +99,7 @@ public sealed class NameAmDomainReaderTests
     {
         var json = "{\"docs\":[{\"domain\":\"example\",\"tld\":\"am\"" + records + "}]}";
 
-        Find(json, "example.am")!.HasUnreadableRecords.Should().BeTrue();
+        Find(json, "example.am").Present().HasUnreadableRecords.Should().BeTrue();
     }
 
     /// <summary>A page that is not a list of domains is not read as "no such domain".</summary>
@@ -111,12 +113,12 @@ public sealed class NameAmDomainReaderTests
     {
         var act = () => Find(json, "example.am");
 
-        act.Should().Throw<InvalidOperationException>();
+        act.Should().ThrowExactly<NameAmUnexpectedReplyException>().Which.Kind.Should().Be(NameAmUnexpectedKind.NotApi);
     }
 
     /// <summary>
-    /// The next page is known from the flag, or from the page count
-    /// when there is no flag, and a list without paging is one page.
+    /// The next page is known from the flag, or from the page count when there is no flag, and a list without paging is
+    /// one page.
     /// </summary>
     /// <param name="json">The page.</param>
     /// <param name="page">The page that was read.</param>

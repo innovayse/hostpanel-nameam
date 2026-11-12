@@ -90,9 +90,10 @@ internal sealed class NameAmSessionRunner
             _logger.LogWarning("Name.am rejected the account in the connection test.");
             return PanelConnectionTestResult.Failed(PanelConnectionOutcome.AuthenticationFailed);
         }
-        catch (Exception ex) when (!ct.IsCancellationRequested)
+        catch (Exception ex) when (ex is NameAmUnavailableException or NameAmUnexpectedReplyException)
         {
-            // The exception type only: its text could name the address, and the text of Name.am never reaches a log.
+            // Only the typed failures of Name.am read as unreachable, so a bug of the plugin is not hidden behind them.
+            // The type is logged and never the text.
             _logger.LogWarning("The Name.am connection test failed ({ErrorType}).", ex.GetType().Name);
             return PanelConnectionTestResult.Failed(PanelConnectionOutcome.Unreachable);
         }
@@ -101,11 +102,15 @@ internal sealed class NameAmSessionRunner
     /// <summary>Builds the connection from the account of the host.</summary>
     /// <param name="registrar">The account the host sent.</param>
     /// <returns>
-    /// The connection, or <see langword="null"/> when the account
-    /// is not complete or its address is not an https address.
+    /// The connection, or <see langword="null"/> when the account is not complete or its address is not an https
+    /// address.
     /// </returns>
     private static NameAmConnection? Connect(RegistrarConnection registrar)
     {
-        return NameAmConnection.Create(registrar.AccountName, registrar.ApiKey, registrar.ApiUrl, registrar.TestMode);
+        return NameAmConnectionFactory.Create(
+            registrar.AccountName,
+            registrar.ApiKey,
+            registrar.ApiUrl,
+            registrar.TestMode);
     }
 }

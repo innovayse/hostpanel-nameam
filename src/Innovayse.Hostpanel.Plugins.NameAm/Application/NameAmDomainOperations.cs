@@ -17,12 +17,6 @@ internal sealed class NameAmDomainOperations
     /// <summary>The name shown as the registrar that holds every domain of the account.</summary>
     public const string RegistrarName = "Name.am";
 
-    /// <summary>
-    /// The fixed phrase for a domain list entry without the dates
-    /// a WHOIS record needs; nothing from Name.am is repeated.
-    /// </summary>
-    private const string UnreadableWhois = "Name.am gave no usable dates for the domain.";
-
     /// <summary>Opens the session every operation needs.</summary>
     private readonly NameAmSessionRunner _runner;
 
@@ -78,8 +72,7 @@ internal sealed class NameAmDomainOperations
     }
 
     /// <summary>
-    /// Prepares an outgoing transfer by unlocking the domain; the code is then read with
-    /// <see cref="GetEppCodeAsync"/>.
+    /// Prepares an outgoing transfer by unlocking the domain; the code is then read with <see cref="GetEppCodeAsync"/>.
     /// </summary>
     /// <param name="context">The account and the domain.</param>
     /// <param name="ct">Cancellation token.</param>
@@ -177,7 +170,7 @@ internal sealed class NameAmDomainOperations
     /// <param name="context">The account and the name.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The WHOIS data, or not found when the account does not hold the name.</returns>
-    /// <exception cref="InvalidOperationException">
+    /// <exception cref="NameAmUnexpectedReplyException">
     /// Name.am listed the domain without the dates a WHOIS record needs.
     /// </exception>
     public async Task<ValueResult<RegistrarWhois, RegistrarRefusalReason>> GetWhoisAsync(
@@ -199,7 +192,7 @@ internal sealed class NameAmDomainOperations
                 var expiresAt = domain.ExpiresAt;
                 if (createdAt is null || expiresAt is null)
                 {
-                    throw new InvalidOperationException(UnreadableWhois);
+                    throw new NameAmUnexpectedReplyException(NameAmUnexpectedKind.UnreadableWhois);
                 }
 
                 var registrant = RegistrantOf(domain.Registrant);

@@ -1,5 +1,3 @@
-using System.Net;
-using Hostpanel.Sdk.Plugins.Provisioning;
 using Innovayse.Hostpanel.Plugins.NameAm.Application.Interfaces;
 using Innovayse.Hostpanel.Plugins.NameAm.Domain;
 using Innovayse.Hostpanel.Plugins.NameAm.Domain.Enums;
@@ -17,17 +15,8 @@ namespace Innovayse.Hostpanel.Plugins.NameAm.Infrastructure;
 /// </summary>
 internal sealed class NameAmSession : INameAmSession
 {
-    /// <summary>
-    /// The most pages of the domain list one lookup reads before it
-    /// gives up, so a list that never ends cannot hold a call forever.
-    /// </summary>
-    private const int MaxListPages = 500;
-
-    /// <summary>The fixed phrase for a list that never ended.</summary>
-    private const string ListNeverEnds = "The domain list of Name.am did not end.";
-
-    /// <summary>The host's transport; it hands out a fresh client for each call.</summary>
-    private readonly IPanelTransport _transport;
+    /// <summary>Sends the requests of the session over the transport of the host.</summary>
+    private readonly NameAmHttp _http;
 
     /// <summary>Structured logger.</summary>
     private readonly ILogger _logger;
@@ -39,13 +28,13 @@ internal sealed class NameAmSession : INameAmSession
     private readonly string _token;
 
     /// <summary>Initializes a new instance of the <see cref="NameAmSession"/> class.</summary>
-    /// <param name="transport">The host's transport.</param>
+    /// <param name="http">Sends the requests of the session.</param>
     /// <param name="logger">Structured logger.</param>
     /// <param name="connection">The account and the address of the API.</param>
     /// <param name="token">The access token the sign in issued.</param>
-    public NameAmSession(IPanelTransport transport, ILogger logger, NameAmConnection connection, string token)
+    public NameAmSession(NameAmHttp http, ILogger logger, NameAmConnection connection, string token)
     {
-        _transport = transport;
+        _http = http;
         _logger = logger;
         _connection = connection;
         _token = token;
@@ -57,7 +46,7 @@ internal sealed class NameAmSession : INameAmSession
         var json = NameAmJson.Write(new[] { new NameAmDomainCheckWire(domain.Tld, domain.Full) });
         var path = NameAmEndpoints.DomainCheck;
         var reply = await SendAsync(HttpMethod.Post, path, json, NameAmOperation.CheckAvailability, ct);
-        reply.EnsureSuccess();
+        reply.RequireSuccess();
 
         using var document = NameAmJson.Parse(reply.Body);
         return NameAmDomainReader.ReadAvailability(document.RootElement, domain.Full);
@@ -66,11 +55,11 @@ internal sealed class NameAmSession : INameAmSession
     /// <inheritdoc/>
     public async Task<NameAmDomain?> FindDomainAsync(string domainName, CancellationToken ct)
     {
-        for (var page = 1; page <= MaxListPages; page++)
+        for (var page = 1; page <= NameAmLimits.MaxListPages; page++)
         {
             var path = $"{NameAmEndpoints.Domains}?{NameAmEndpoints.PageParameter}={page}";
             var reply = await SendAsync(HttpMethod.Get, path, null, NameAmOperation.ListDomains, ct);
-            reply.EnsureSuccess();
+            reply.RequireSuccess();
 
             using var document = NameAmJson.Parse(reply.Body);
             var found = NameAmDomainReader.Find(document.RootElement, domainName);
@@ -85,7 +74,7 @@ internal sealed class NameAmSession : INameAmSession
             }
         }
 
-        throw new InvalidOperationException(ListNeverEnds);
+        throw new NameAmUnexpectedReplyException(NameAmUnexpectedKind.ListNeverEnds);
     }
 
     /// <inheritdoc/>
@@ -113,14 +102,14 @@ internal sealed class NameAmSession : INameAmSession
     {
         var path = NameAmEndpoints.DomainPath(domainName) + NameAmEndpoints.TransferSuffix;
         var reply = await SendAsync(HttpMethod.Get, path, null, NameAmOperation.ReadTransferCode, ct);
-        if (reply.Status == HttpStatusCode.NotFound)
+        if (reply.Class == NameAmStatusClass.NotFound)
         {
             return new NameAmTransferCode(NameAmLookupOutcome.NotFound, null);
         }
 
-        reply.EnsureSuccess();
+        reply.RequireSuccess();
         using var document = NameAmJson.Parse(reply.Body);
-        var code = NameAmJson.ReadString(document.RootElement, "transferCode");
+        var code = NameAmJson.ReadString(document.RootElement, NameAmMembers.TransferCode);
         return new NameAmTransferCode(NameAmLookupOutcome.Found, string.IsNullOrWhiteSpace(code) ? null : code);
     }
 
@@ -129,7 +118,7 @@ internal sealed class NameAmSession : INameAmSession
     {
         var path = NameAmEndpoints.Products;
         var reply = await SendAsync(HttpMethod.Get, path, null, NameAmOperation.ReadProducts, ct);
-        reply.EnsureSuccess();
+        reply.RequireSuccess();
 
         using var document = NameAmJson.Parse(reply.Body);
         return NameAmProductReader.Read(document.RootElement);
@@ -150,7 +139,7 @@ internal sealed class NameAmSession : INameAmSession
         CancellationToken ct)
     {
         var url = NameAmEndpoints.Url(_connection, pathAndQuery);
-        var reply = await NameAmHttp.SendAsync(_transport, method, url, json, _token, ct);
+        var reply = await _http.SendAsync(method, url, json, _token, ct);
         _logger.LogDebug("Name.am {Operation} answered {Status}.", operation, (int)reply.Status);
         return reply;
     }

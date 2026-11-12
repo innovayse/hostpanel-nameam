@@ -4,8 +4,8 @@ using Microsoft.Extensions.Logging;
 namespace Innovayse.Hostpanel.Plugins.NameAm.Tests.Fixtures;
 
 /// <summary>
-/// Presents a <see cref="CapturingLogger"/> as the typed logger
-/// the plugin asks for, so every message lands in one list.
+/// Presents a <see cref="CapturingLogger"/> as the typed logger the plugin asks for, so every message lands in one
+/// list.
 /// </summary>
 public sealed class TypedLogger : ILogger<NameAmRegistrarPlugin>
 {

@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text.Json;
 using Innovayse.Hostpanel.Plugins.NameAm.Domain;
 using Innovayse.Hostpanel.Plugins.NameAm.Domain.Enums;
@@ -14,8 +15,8 @@ namespace Innovayse.Hostpanel.Plugins.NameAm.Tests.Infrastructure;
 public sealed class NameAmWireTests
 {
     /// <summary>
-    /// An address is the API address and the path, and in test
-    /// mode carries the test parameter after any existing query.
+    /// An address is the API address and the path, and in test mode carries the test parameter after any existing
+    /// query.
     /// </summary>
     [Fact]
     public void Url_AddsTheTestParameterOnlyInTestMode()
@@ -37,7 +38,7 @@ public sealed class NameAmWireTests
         NameAmEndpoints.DomainPath("a/b.am").Should().Be("/client/domains/a%2Fb.am");
         var act = () => NameAmEndpoints.DomainPath(" ");
 
-        act.Should().Throw<ArgumentException>();
+        act.Should().ThrowExactly<ArgumentException>();
     }
 
     /// <summary>
@@ -61,8 +62,8 @@ public sealed class NameAmWireTests
     }
 
     /// <summary>
-    /// The product reader skips what it cannot read, never guesses
-    /// a term, and reads a price from a number or a string exactly.
+    /// The product reader skips what it cannot read, never guesses a term, and reads a price from a number or a string
+    /// exactly.
     /// </summary>
     [Fact]
     public void ProductReader_SkipsWhatItCannotRead()
@@ -102,7 +103,7 @@ public sealed class NameAmWireTests
 
         var act = () => NameAmProductReader.Read(document.RootElement);
 
-        act.Should().Throw<InvalidOperationException>();
+        act.Should().ThrowExactly<NameAmUnexpectedReplyException>();
     }
 
     /// <summary>The body of a lock change is the lock alone, in camel case.</summary>
@@ -145,27 +146,24 @@ public sealed class NameAmWireTests
             """{"name":"am","type":"domain_renew","domain":"example.am","plan":{"_id":"3_year_renew"}}""");
     }
 
-    /// <summary>
-    /// A reply is a success for 2xx, a definite refusal for 4xx other
-    /// than a timeout or a rate limit, and anything else is unknown.
-    /// </summary>
+    /// <summary>The error of a status that is not a success holds the number and nothing Name.am said.</summary>
     [Fact]
-    public void Reply_ClassifiesTheStatus()
+    public void Reply_RequireSuccess_ThrowsAFixedPhrase()
     {
-        new NameAmReply(System.Net.HttpStatusCode.Created, string.Empty).IsSuccess.Should().BeTrue();
-        new NameAmReply(System.Net.HttpStatusCode.BadRequest, string.Empty).IsDefiniteRefusal.Should().BeTrue();
-        new NameAmReply(System.Net.HttpStatusCode.RequestTimeout, string.Empty).IsDefiniteRefusal.Should().BeFalse();
-        new NameAmReply(System.Net.HttpStatusCode.TooManyRequests, string.Empty).IsDefiniteRefusal.Should().BeFalse();
-        new NameAmReply(System.Net.HttpStatusCode.BadGateway, string.Empty).IsDefiniteRefusal.Should().BeFalse();
+        var act = () => new NameAmReply(HttpStatusCode.BadGateway, "secret-body-text").RequireSuccess();
+
+        var thrown = act.Should().ThrowExactly<NameAmUnexpectedReplyException>().Which;
+        thrown.Message.Should().Be("Name.am answered a status that settles nothing for this call. HTTP 502.");
+        thrown.Kind.Should().Be(NameAmUnexpectedKind.UnexpectedStatus);
     }
 
-    /// <summary>The error of a failed status holds the number and nothing Name.am said.</summary>
+    /// <summary>A success status passes the check and a body is left alone.</summary>
     [Fact]
-    public void Reply_EnsureSuccess_ThrowsAFixedPhrase()
+    public void Reply_RequireSuccess_AcceptsASuccess()
     {
-        var act = () => new NameAmReply(System.Net.HttpStatusCode.BadGateway, "secret-body-text").EnsureSuccess();
+        var act = () => new NameAmReply(HttpStatusCode.Created, string.Empty).RequireSuccess();
 
-        act.Should().Throw<HttpRequestException>().Which.Message.Should().Be("Name.am answered HTTP 502.");
+        act.Should().NotThrow();
     }
 
     /// <summary>A date is read with the invariant culture and as UTC when it names no offset.</summary>

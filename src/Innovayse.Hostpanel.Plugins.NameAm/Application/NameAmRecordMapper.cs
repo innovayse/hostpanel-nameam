@@ -13,9 +13,8 @@ internal static class NameAmRecordMapper
     /// Converts a record of the host. The registrar side id is not used: Name.am has none the host could know.
     /// </summary>
     /// <param name="record">The record as the host sends it.</param>
-    /// <returns>
-    /// The record for the zone; a type the plugin does not know gives an empty type, which is never valid.
-    /// </returns>
+    /// <returns>The record for the zone.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">The record type is not one of the types of the host.</exception>
     public static NameAmZoneRecord ToZone(RegistrarDnsRecord record)
     {
         var type = record.Type switch
@@ -27,7 +26,7 @@ internal static class NameAmRecordMapper
             RegistrarDnsRecordType.Txt => NameAmRecordTypes.Txt,
             RegistrarDnsRecordType.Ns => NameAmRecordTypes.Ns,
             RegistrarDnsRecordType.Srv => NameAmRecordTypes.Srv,
-            _ => string.Empty,
+            _ => throw new ArgumentOutOfRangeException(nameof(record), record.Type, "The record type is not known."),
         };
 
         return new NameAmZoneRecord(type, record.Host, record.Value, record.Ttl, record.Priority);

@@ -3,9 +3,9 @@ using System.Globalization;
 namespace Innovayse.Hostpanel.Plugins.NameAm.Domain;
 
 /// <summary>
-/// Reads the dates Name.am answers with. The one rule for it: the invariant culture,
-/// so the language of the caller never decides how a date is read, and UTC for a
-/// date that names no offset, so the same text is the same moment on every host.
+/// Reads the dates Name.am answers with. The one rule for it: the invariant culture, so the language of the caller
+/// never decides how a date is read, and UTC for a date that names no offset, so the same text is the same moment on
+/// every host.
 /// </summary>
 public static class NameAmDate
 {

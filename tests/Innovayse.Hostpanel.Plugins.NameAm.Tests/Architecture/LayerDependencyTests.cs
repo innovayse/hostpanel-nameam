@@ -38,8 +38,8 @@ public sealed class LayerDependencyTests
     }
 
     /// <summary>
-    /// Application depends on Domain and its own ports; only the
-    /// entry point may name an Infrastructure type, to compose it.
+    /// Application depends on Domain and its own ports; only the entry point may name an Infrastructure type, to
+    /// compose it.
     /// </summary>
     [Fact]
     public void Application_ReferencesNoInfrastructure_ExceptInTheEntryPoint()
@@ -171,7 +171,7 @@ public sealed class LayerDependencyTests
             found.AddRange(constructor.GetParameters().Select(parameter => parameter.ParameterType));
         }
 
-        var named = found.Where(candidate => candidate is not null).SelectMany(candidate => Unwrap(candidate!));
+        var named = found.OfType<Type>().SelectMany(Unwrap);
         return named.Where(candidate => candidate.Assembly == Plugin).Distinct();
     }
 
@@ -182,7 +182,7 @@ public sealed class LayerDependencyTests
     {
         if (type.HasElementType)
         {
-            return Unwrap(type.GetElementType()!);
+            return type.GetElementType() is { } element ? Unwrap(element) : [];
         }
 
         var inner = type.IsGenericType ? type.GetGenericArguments().SelectMany(Unwrap) : [];

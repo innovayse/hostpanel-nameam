@@ -3,9 +3,9 @@ using Microsoft.Extensions.Logging;
 namespace Innovayse.Hostpanel.Plugins.NameAm.Tests.Fixtures;
 
 /// <summary>
-/// <see cref="ILogger"/> implementation that records every formatted message it receives, without asserting on
-/// them itself. Tests use it to prove sensitive values (credentials, the authorization code, contact details)
-/// never reach the logger, no matter which log call or overload writes them.
+/// <see cref="ILogger"/> implementation that records every formatted message it receives, without asserting on them
+/// itself. Tests use it to prove sensitive values (credentials, the authorization code, contact details) never reach
+/// the logger, no matter which log call or overload writes them.
 /// </summary>
 public sealed class CapturingLogger : ILogger
 {

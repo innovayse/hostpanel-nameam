@@ -1,5 +1,6 @@
 using Innovayse.Hostpanel.Plugins.NameAm.Domain;
 using Innovayse.Hostpanel.Plugins.NameAm.Domain.Enums;
+using Innovayse.Hostpanel.Plugins.NameAm.Tests.Fixtures;
 
 namespace Innovayse.Hostpanel.Plugins.NameAm.Tests.Domain;
 
@@ -35,7 +36,7 @@ public sealed class NameAmProductTests
             new NameAmPlanPrice(NameAmPurchaseKind.Renewal, 1, 4500m),
         ]);
 
-        var prices = product.ToPrices()!;
+        var prices = product.ToPrices().Present();
 
         prices.Tld.Should().Be("am");
         prices.Register.Should().Equal(new Dictionary<int, decimal> { [1] = 5000.505m, [2] = 9000m });
@@ -55,7 +56,7 @@ public sealed class NameAmProductTests
             new NameAmPlanPrice(NameAmPurchaseKind.Renewal, 2, 250m),
         ]);
 
-        product.ToPrices()!.Renew.Should().Equal(new Dictionary<int, decimal> { [1] = 100m });
+        product.ToPrices().Present().Renew.Should().Equal(new Dictionary<int, decimal> { [1] = 100m });
     }
 
     /// <summary>A product with no plan has no prices.</summary>

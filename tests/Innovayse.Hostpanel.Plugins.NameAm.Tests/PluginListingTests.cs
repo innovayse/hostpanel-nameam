@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Innovayse.Hostpanel.Plugins.NameAm.Tests.Fixtures;
 using Innovayse.Hostpanel.Plugins.NameAm.Tests.Support;
 
 namespace Innovayse.Hostpanel.Plugins.NameAm.Tests;
@@ -53,9 +54,9 @@ public sealed partial class PluginListingTests
         var size = PluginFiles.ReadWebpSize(bytes);
 
         bytes.Length.Should().BeInRange(1, MaxImageBytes);
-        size.Should().NotBeNull();
-        size!.Value.Width.Should().Be(ImageWidth);
-        size.Value.Height.Should().Be(ImageHeight);
+        var present = size.Present();
+        present.Width.Should().Be(ImageWidth);
+        present.Height.Should().Be(ImageHeight);
     }
 
     /// <summary>The manifest lists one to ten tags, each well formed, none twice.</summary>

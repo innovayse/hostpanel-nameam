@@ -1,4 +1,5 @@
 using Innovayse.Hostpanel.Plugins.NameAm.Domain;
+using Innovayse.Hostpanel.Plugins.NameAm.Tests.Fixtures;
 
 namespace Innovayse.Hostpanel.Plugins.NameAm.Tests.Domain;
 
@@ -18,7 +19,7 @@ public sealed class NameAmDomainNameTests
         var parsed = NameAmDomainName.Parse(name);
 
         parsed.Should().Be(new NameAmDomainName(label, tld));
-        parsed!.Full.Should().Be($"{label}.{tld}");
+        parsed.Present().Full.Should().Be($"{label}.{tld}");
     }
 
     /// <summary>Text that is not a name with a label and a suffix is not a name.</summary>
