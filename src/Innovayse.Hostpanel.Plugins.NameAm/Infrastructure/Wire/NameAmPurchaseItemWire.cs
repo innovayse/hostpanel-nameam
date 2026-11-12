@@ -1,5 +1,5 @@
 using System.Text;
-using Innovayse.Hostpanel.Plugins.NameAm.Domain;
+using Hostpanel.Sdk.Plugins.Diagnostics;
 
 namespace Innovayse.Hostpanel.Plugins.NameAm.Infrastructure.Wire;
 
@@ -39,7 +39,7 @@ internal sealed record NameAmPurchaseItemWire(
         builder.Append(", Type = ").Append(Type);
         builder.Append(", Domain = ").Append(Domain);
         builder.Append(", Plan = ").Append(Plan);
-        builder.Append(", TransferCode = ").Append(TransferCode is null ? "null" : NameAmMask.Text);
+        builder.Append(", TransferCode = ").Append(TransferCode is null ? "null" : SecretMask.Text);
         builder.Append(", RegistrantContacts = ").Append(RegistrantContacts);
         return true;
     }

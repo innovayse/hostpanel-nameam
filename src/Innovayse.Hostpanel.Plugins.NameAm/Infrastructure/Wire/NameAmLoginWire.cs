@@ -1,5 +1,5 @@
 using System.Text;
-using Innovayse.Hostpanel.Plugins.NameAm.Domain;
+using Hostpanel.Sdk.Plugins.Diagnostics;
 
 namespace Innovayse.Hostpanel.Plugins.NameAm.Infrastructure.Wire;
 
@@ -16,9 +16,9 @@ internal sealed record NameAmLoginWire(string Email, string Password, string Tok
     /// <returns>Always <see langword="true"/>: members are written.</returns>
     private bool PrintMembers(StringBuilder builder)
     {
-        builder.Append("Email = ").Append(NameAmMask.Text);
-        builder.Append(", Password = ").Append(NameAmMask.Text);
-        builder.Append(", Token = ").Append(Token.Length == 0 ? "empty" : NameAmMask.Text);
+        builder.Append("Email = ").Append(SecretMask.Text);
+        builder.Append(", Password = ").Append(SecretMask.Text);
+        builder.Append(", Token = ").Append(Token.Length == 0 ? "empty" : SecretMask.Text);
         return true;
     }
 }

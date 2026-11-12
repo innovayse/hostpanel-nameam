@@ -1,4 +1,5 @@
 using System.Text;
+using Hostpanel.Sdk.Plugins.Diagnostics;
 using Innovayse.Hostpanel.Plugins.NameAm.Domain.Enums;
 
 namespace Innovayse.Hostpanel.Plugins.NameAm.Domain;
@@ -39,7 +40,7 @@ public sealed record NameAmPurchase(
         builder.Append(", Domain = ").Append(Domain);
         builder.Append(", Years = ").Append(Years);
         builder.Append(", Contact = ").Append(Contact);
-        builder.Append(", TransferCode = ").Append(TransferCode is null ? "null" : NameAmMask.Text);
+        builder.Append(", TransferCode = ").Append(TransferCode is null ? "null" : SecretMask.Text);
         builder.Append(", Nameservers = ").Append(Nameservers.Count);
         return true;
     }

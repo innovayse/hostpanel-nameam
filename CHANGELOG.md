@@ -6,9 +6,14 @@ All notable changes to this plugin are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.0.1]
+
 ### Changed
 
-- The exception doc of `NameAmHttp.ReadBodyAsync` is one sentence again.
+- Built on `Hostpanel.Sdk` 3.7.0, pinned as `[3.7.0]`.
+- The mask printed in place of a secret is `SecretMask.Text` of the SDK. The local `NameAmMask` is deleted.
+- The call to Name.am uses `PluginHttp` of the SDK for the send, the bounded read of the body and the check of the final host, instead of a hand written read, host check and deadline. A refused or dropped connection arrives as a `PluginHttpException` with the `Transport` fault, which is mapped to the plugin's own errors in one place. The deadline still covers the whole call.
+- The tests run `PluginHttpContract.AssertRedirectIsNotFollowedAsync` on the transport.
 - The README states that a renewal throws `DomainShowsNoExpiry` when Name.am lists no expiry for a domain the host holds one for, and that the host transport must not follow redirects, because the plugin can only reject an answer after one.
 
 ## [1.0.0]

@@ -1,5 +1,5 @@
 using System.Text;
-using Innovayse.Hostpanel.Plugins.NameAm.Domain;
+using Hostpanel.Sdk.Plugins.Diagnostics;
 
 namespace Innovayse.Hostpanel.Plugins.NameAm.Infrastructure.Wire;
 
@@ -40,7 +40,7 @@ internal sealed record NameAmContactWire(
     /// <returns>Always <see langword="true"/>: members are written.</returns>
     private bool PrintMembers(StringBuilder builder)
     {
-        builder.Append("Contact = ").Append(NameAmMask.Text);
+        builder.Append("Contact = ").Append(SecretMask.Text);
         builder.Append(", Country = ").Append(Country);
         return true;
     }
