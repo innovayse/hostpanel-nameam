@@ -1,3 +1,4 @@
+using System.Net;
 using Innovayse.Hostpanel.Plugins.NameAm.Application.Interfaces;
 using Innovayse.Hostpanel.Plugins.NameAm.Domain;
 using Innovayse.Hostpanel.Plugins.NameAm.Domain.Enums;
@@ -10,8 +11,10 @@ using Microsoft.Extensions.Logging;
 namespace Innovayse.Hostpanel.Plugins.NameAm.Infrastructure;
 
 /// <summary>
-/// One signed in session with Name.am: the requests of a single operation, each carrying the token the sign in issued.
-/// Logs carry the name of the call and the status number only.
+/// One signed in session with Name.am: the requests of a single operation, each carrying the access token. A request
+/// Name.am answers with 401 is sent once more on a renewed token, which is safe even for a purchase, because Name.am
+/// rejects an expired or revoked token before it looks at the request, so the first attempt did nothing. Logs carry the
+/// name of the call and the status number only.
 /// </summary>
 internal sealed class NameAmSession : INameAmSession
 {
@@ -24,20 +27,30 @@ internal sealed class NameAmSession : INameAmSession
     /// <summary>The account and the address of the API.</summary>
     private readonly NameAmConnection _connection;
 
-    /// <summary>The access token of this session. Secret.</summary>
-    private readonly string _token;
+    /// <summary>Replaces a token Name.am rejected; answers <see langword="null"/> when Name.am rejects the account.</summary>
+    private readonly Func<string, CancellationToken, Task<string?>> _renew;
+
+    /// <summary>The access token of this session, replaced when Name.am rejects it. Secret.</summary>
+    private string _token;
 
     /// <summary>Initializes a new instance of the <see cref="NameAmSession"/> class.</summary>
     /// <param name="http">Sends the requests of the session.</param>
     /// <param name="logger">Structured logger.</param>
     /// <param name="connection">The account and the address of the API.</param>
-    /// <param name="token">The access token the sign in issued.</param>
-    public NameAmSession(NameAmHttp http, ILogger logger, NameAmConnection connection, string token)
+    /// <param name="token">The access token the session starts with.</param>
+    /// <param name="renew">Replaces a token Name.am rejected, given that token.</param>
+    public NameAmSession(
+        NameAmHttp http,
+        ILogger logger,
+        NameAmConnection connection,
+        string token,
+        Func<string, CancellationToken, Task<string?>> renew)
     {
         _http = http;
         _logger = logger;
         _connection = connection;
         _token = token;
+        _renew = renew;
     }
 
     /// <inheritdoc/>
@@ -124,7 +137,10 @@ internal sealed class NameAmSession : INameAmSession
         return NameAmProductReader.Read(document.RootElement);
     }
 
-    /// <summary>Sends one request of the session and logs which call answered with which status.</summary>
+    /// <summary>
+    /// Sends one request of the session and logs which call answered with which status. A 401 renews the token and sends
+    /// the request once more; when Name.am rejects the account, the 401 is the answer.
+    /// </summary>
     /// <param name="method">The HTTP method.</param>
     /// <param name="pathAndQuery">The path, with its query when it has one.</param>
     /// <param name="json">The body, or <see langword="null"/>.</param>
@@ -141,6 +157,20 @@ internal sealed class NameAmSession : INameAmSession
         var url = NameAmEndpoints.Url(_connection, pathAndQuery);
         var reply = await _http.SendAsync(method, url, json, _token, ct);
         _logger.LogDebug("Name.am {Operation} answered {Status}.", operation, (int)reply.Status);
-        return reply;
+        if (reply.Status != HttpStatusCode.Unauthorized)
+        {
+            return reply;
+        }
+
+        var renewed = await _renew(_token, ct);
+        if (renewed is null)
+        {
+            return reply;
+        }
+
+        _token = renewed;
+        var repeat = await _http.SendAsync(method, url, json, _token, ct);
+        _logger.LogDebug("Name.am {Operation} answered {Status} on a renewed token.", operation, (int)repeat.Status);
+        return repeat;
     }
 }

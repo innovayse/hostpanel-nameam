@@ -6,6 +6,11 @@ All notable changes to this plugin are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The access token of Name.am is kept in the plugin data store of the host (`IPluginStore`, taken by the constructor) under a key that carries a digest of the address, the account and the test mode. An operation resumes on the kept token and signs in only when none is kept, so the host no longer signs in for every operation. A request answered with 401 renews the token once and is sent again; the connection test always signs in; a rejected account drops the kept token. The plugin still keeps no state in memory.
+- The plugin reads the same settings keys the host provider stored (`email`, `password`, `api_url`, `test_mode`) and addresses a domain by its name only, so domains registered through the host provider keep working whatever registrar reference the host stored for them. Tests pin both.
+
 ## [1.0.1]
 
 ### Changed

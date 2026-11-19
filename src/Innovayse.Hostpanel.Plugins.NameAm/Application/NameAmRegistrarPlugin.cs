@@ -3,8 +3,10 @@ using Hostpanel.Sdk.Plugins.Enums;
 using Hostpanel.Sdk.Plugins.Provisioning;
 using Hostpanel.Sdk.Plugins.Registrar;
 using Hostpanel.Sdk.Plugins.Results;
+using Hostpanel.Sdk.Plugins.Store;
 using Innovayse.Hostpanel.Plugins.NameAm.Infrastructure;
 using Innovayse.Hostpanel.Plugins.NameAm.Infrastructure.Configuration;
+using Innovayse.Hostpanel.Plugins.NameAm.Infrastructure.Storage;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 
@@ -17,9 +19,10 @@ namespace Innovayse.Hostpanel.Plugins.NameAm.Application;
 /// configuration and its transport.
 /// </summary>
 /// <remarks>
-/// The plugin keeps no state between calls. The account arrives with each call, and each operation signs in to Name.am
-/// for itself. A refusal, a domain the account does not hold and an operation Name.am does not have are outcomes; the
-/// plugin throws only when it does not know what happened. Name.am has no e-mail forwarding and no switch for DNS
+/// The plugin keeps no state in memory. The account arrives with each call, and the access token of Name.am is kept in
+/// the plugin data store of the host, so an operation resumes on the token the last one obtained and signs in only when
+/// none is kept or Name.am rejects it. A refusal, a domain the account does not hold and an operation Name.am does not
+/// have are outcomes; the plugin throws only when it does not know what happened. Name.am has no e-mail forwarding and no switch for DNS
 /// management or automatic renewal, so the plugin does not implement <see cref="IRegistrarEmailForwardingPlugin"/> or
 /// <see cref="IRegistrarDnsManagementPlugin"/> and answers not supported for automatic renewal and for cancelling a
 /// transfer. A secret, a contact detail and the text of Name.am never reach a result, a log line or an exception
@@ -42,15 +45,17 @@ public sealed class NameAmRegistrarPlugin : RegistrarProviderBase, IRegistrarOpe
     /// <summary>Signs in for the connection test.</summary>
     private readonly NameAmSessionRunner _runner;
 
-    /// <summary>Initializes the plugin; the host builds it from its configuration and its transport.</summary>
+    /// <summary>Initializes the plugin; the host builds it from its configuration, its transport and its data store.</summary>
     /// <param name="configuration">Composed configuration carrying the plugin settings.</param>
     /// <param name="logger">Structured logger, also used by the Name.am client.</param>
     /// <param name="transport">The host's transport, the only way the plugin reaches Name.am.</param>
+    /// <param name="store">The plugin-wide data store of the host, where the access token is kept.</param>
     public NameAmRegistrarPlugin(
         IConfiguration configuration,
         ILogger<NameAmRegistrarPlugin> logger,
-        IPanelTransport transport)
-        : this(configuration, logger, transport, NameAmLimits.ResponseDeadline, TimeProvider.System)
+        IPanelTransport transport,
+        IPluginStore store)
+        : this(configuration, logger, transport, store, NameAmLimits.ResponseDeadline, TimeProvider.System)
     {
     }
 
@@ -58,18 +63,21 @@ public sealed class NameAmRegistrarPlugin : RegistrarProviderBase, IRegistrarOpe
     /// <param name="configuration">Composed configuration carrying the plugin settings.</param>
     /// <param name="logger">Structured logger, also used by the Name.am client.</param>
     /// <param name="transport">The host's transport, the only way the plugin reaches Name.am.</param>
+    /// <param name="store">The plugin-wide data store of the host, where the access token is kept.</param>
     /// <param name="deadline">The longest a whole call may take.</param>
     /// <param name="time">The clock the deadline of a call runs on.</param>
     internal NameAmRegistrarPlugin(
         IConfiguration configuration,
         ILogger<NameAmRegistrarPlugin> logger,
         IPanelTransport transport,
+        IPluginStore store,
         TimeSpan deadline,
         TimeProvider time)
         : base(PluginId, configuration, logger)
     {
         var http = new NameAmHttp(transport, deadline, time);
-        _runner = new NameAmSessionRunner(new NameAmApiClient(http, logger), logger);
+        var api = new NameAmApiClient(http, logger, new NameAmPluginTokenStore(store));
+        _runner = new NameAmSessionRunner(api, logger);
         _orders = new NameAmOrderOperations(_runner, logger);
         _domains = new NameAmDomainOperations(_runner);
         _zones = new NameAmZoneOperations(_runner, logger);
