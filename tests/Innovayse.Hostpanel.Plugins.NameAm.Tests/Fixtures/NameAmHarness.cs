@@ -1,5 +1,6 @@
 using Innovayse.Hostpanel.Plugins.NameAm.Application;
 using Innovayse.Hostpanel.Plugins.NameAm.Infrastructure.Configuration;
+using Hostpanel.Sdk.Plugins.Store;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Time.Testing;
 
@@ -27,6 +28,7 @@ public sealed class NameAmHarness
             configuration,
             new TypedLogger(Log),
             new StubNameAmTransport(handler ?? Server),
+            Store,
             NameAmLimits.ResponseDeadline,
             Time);
     }
@@ -35,6 +37,12 @@ public sealed class NameAmHarness
     /// Gets the stand-in Name.am: arrange the account's domains, script its failures and read the requests it received.
     /// </summary>
     public StubNameAmServer Server { get; } = new();
+
+    /// <summary>
+    /// Gets the plugin data store of the host the plugin keeps its access token in; a test reads it to see what was kept
+    /// and writes it to play a token left by an earlier run.
+    /// </summary>
+    public InMemoryPluginStore Store { get; } = new();
 
     /// <summary>Gets the clock of the call deadline; a test that never moves it never times out.</summary>
     public FakeTimeProvider Time { get; } = new();

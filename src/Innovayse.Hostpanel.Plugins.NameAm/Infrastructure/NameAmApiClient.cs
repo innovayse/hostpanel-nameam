@@ -10,12 +10,14 @@ using Microsoft.Extensions.Logging;
 namespace Innovayse.Hostpanel.Plugins.NameAm.Infrastructure;
 
 /// <summary>
-/// The sign in to Name.am over the host's transport. Name.am issues a token for the account; the plugin keeps none
-/// between calls, so each operation signs in once and its session carries the token for that operation only.
+/// The sign in to Name.am over the host's transport, and the token it issues. The token is kept in the
+/// <see cref="INameAmTokenStore"/>, so an operation resumes on the token the last one obtained, and a token Name.am
+/// rejects is replaced by one sign in.
 /// </summary>
 /// <remarks>
-/// Logs carry the name of the call and the status number only: addresses, bodies, accounts and domains are never
-/// written.
+/// Logs carry the name of the call and the status number only: addresses, bodies, accounts, tokens and domains are never
+/// written. Two operations that find the token rejected at the same moment may each sign in; Name.am accepts both
+/// tokens and the last one saved is the one kept.
 /// </remarks>
 internal sealed class NameAmApiClient : INameAmApi
 {
@@ -25,17 +27,79 @@ internal sealed class NameAmApiClient : INameAmApi
     /// <summary>Structured logger.</summary>
     private readonly ILogger _logger;
 
+    /// <summary>Keeps the token of each connection between operations.</summary>
+    private readonly INameAmTokenStore _tokens;
+
     /// <summary>Initializes a new instance of the <see cref="NameAmApiClient"/> class.</summary>
     /// <param name="http">Sends the requests over the transport of the host.</param>
     /// <param name="logger">Structured logger.</param>
-    public NameAmApiClient(NameAmHttp http, ILogger logger)
+    /// <param name="tokens">Keeps the token of each connection between operations.</param>
+    public NameAmApiClient(NameAmHttp http, ILogger logger, INameAmTokenStore tokens)
     {
         _http = http;
         _logger = logger;
+        _tokens = tokens;
+    }
+
+    /// <inheritdoc/>
+    public async Task<INameAmSession?> OpenSessionAsync(NameAmConnection connection, CancellationToken ct)
+    {
+        var kept = await _tokens.FindAsync(connection, ct);
+        if (kept is not null)
+        {
+            return SessionOn(connection, kept);
+        }
+
+        return await SignInAsync(connection, ct);
     }
 
     /// <inheritdoc/>
     public async Task<INameAmSession?> SignInAsync(NameAmConnection connection, CancellationToken ct)
+    {
+        var token = await LoginAsync(connection, ct);
+        return token is null ? null : SessionOn(connection, token);
+    }
+
+    /// <summary>
+    /// Replaces a token Name.am rejected. When another operation has already kept a different token, that one is used
+    /// and nothing is sent.
+    /// </summary>
+    /// <param name="connection">The account and the address of the API.</param>
+    /// <param name="rejected">The token Name.am answered with 401.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>A token that is not the rejected one, or <see langword="null"/> when Name.am rejected the account.</returns>
+    private async Task<string?> RenewAsync(NameAmConnection connection, string rejected, CancellationToken ct)
+    {
+        var kept = await _tokens.FindAsync(connection, ct);
+        if (kept is not null && !string.Equals(kept, rejected, StringComparison.Ordinal))
+        {
+            return kept;
+        }
+
+        return await LoginAsync(connection, ct);
+    }
+
+    /// <summary>Builds the session of an operation on a token.</summary>
+    /// <param name="connection">The account and the address of the API.</param>
+    /// <param name="token">The access token the session starts with.</param>
+    /// <returns>The session, which renews the token through this client when Name.am rejects it.</returns>
+    private NameAmSession SessionOn(NameAmConnection connection, string token)
+    {
+        return new NameAmSession(
+            _http,
+            _logger,
+            connection,
+            token,
+            (rejected, ct) => RenewAsync(connection, rejected, ct));
+    }
+
+    /// <summary>Signs in and keeps the token; drops the kept token when Name.am rejects the account.</summary>
+    /// <param name="connection">The account and the address of the API.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The token, or <see langword="null"/> when Name.am rejected the account.</returns>
+    /// <exception cref="NameAmUnavailableException">Name.am gave no answer the plugin can use.</exception>
+    /// <exception cref="NameAmUnexpectedReplyException">The answer settles nothing about the account.</exception>
+    private async Task<string?> LoginAsync(NameAmConnection connection, CancellationToken ct)
     {
         var json = NameAmJson.Write(new NameAmLoginWire(connection.Email, connection.Password, string.Empty));
         var url = NameAmEndpoints.Url(connection, NameAmEndpoints.Login);
@@ -58,13 +122,21 @@ internal sealed class NameAmApiClient : INameAmApi
                     throw new NameAmUnexpectedReplyException(NameAmUnexpectedKind.UnexpectedStatus, (int)reply.Status),
             _ => throw new ArgumentOutOfRangeException(nameof(reply), reply.Class, "The class is not known."),
         };
-        if (!accepted)
+
+        string? token = null;
+        if (accepted)
         {
+            using var document = NameAmJson.Parse(reply.Body);
+            token = NameAmSignInReader.ReadToken(document.RootElement);
+        }
+
+        if (token is null)
+        {
+            await _tokens.ForgetAsync(connection, ct);
             return null;
         }
 
-        using var document = NameAmJson.Parse(reply.Body);
-        var token = NameAmSignInReader.ReadToken(document.RootElement);
-        return token is null ? null : new NameAmSession(_http, _logger, connection, token);
+        await _tokens.SaveAsync(connection, token, ct);
+        return token;
     }
 }

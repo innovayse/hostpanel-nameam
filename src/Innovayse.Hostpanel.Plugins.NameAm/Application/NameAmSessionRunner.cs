@@ -8,8 +8,9 @@ using Microsoft.Extensions.Logging;
 namespace Innovayse.Hostpanel.Plugins.NameAm.Application;
 
 /// <summary>
-/// Opens the session every operation needs: it builds the connection from the account the host sent and signs in. An
-/// account that is not complete, or that Name.am rejects, is a refusal with no request sent for the operation itself,
+/// Opens the session every operation needs: it builds the connection from the account the host sent and resumes on the
+/// kept token, or signs in when none is kept. An account that is not complete, or that Name.am rejects, is a refusal
+/// with no request sent for the operation itself,
 /// and a purchase or a change is never answered as done without Name.am doing it.
 /// </summary>
 internal sealed class NameAmSessionRunner
@@ -52,7 +53,7 @@ internal sealed class NameAmSessionRunner
             return refuse(RegistrarRefusalReason.AccessDenied);
         }
 
-        var session = await _api.SignInAsync(connection, ct);
+        var session = await _api.OpenSessionAsync(connection, ct);
         if (session is null)
         {
             _logger.LogWarning("Name.am rejected the account.");
@@ -63,8 +64,9 @@ internal sealed class NameAmSessionRunner
     }
 
     /// <summary>
-    /// Checks that the host can sign in to Name.am with the saved account. Unlike every other operation it answers
-    /// instead of throwing when Name.am cannot be reached.
+    /// Checks that the host can sign in to Name.am with the saved account. It always signs in, whatever token is kept,
+    /// so it reflects what Name.am accepts now. Unlike every other operation it answers instead of throwing when
+    /// Name.am cannot be reached.
     /// </summary>
     /// <param name="registrar">The account to test.</param>
     /// <param name="ct">Cancellation token.</param>
