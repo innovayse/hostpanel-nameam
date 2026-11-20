@@ -107,19 +107,22 @@ public sealed class NameAmDomainTests
         Change(harness).Body.Should().Be("""{"transferLock":false}""");
     }
 
-    /// <summary>The name of the domain is escaped in the path, so nothing in it can change the path.</summary>
+    /// <summary>
+    /// A name with a character that could change the path is not a domain name: it is answered as not found and nothing
+    /// is sent to Name.am.
+    /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
-    public async Task Change_EscapesTheDomainNameInThePath()
+    public async Task Change_WithANameThatCouldChangeThePath_IsNotFound_AndSendsNothing()
     {
         var harness = new NameAmHarness();
-        harness.Server.Script(HttpMethod.Put, "/client/domains/a%2Fb.am", StubReply.Ok("{}"));
         var domain = new RegistrarDomain("a/b.am", "a/b.am");
         var context = new RegistrarFlagContext(NameAmSamples.Connection(), domain, true);
 
-        await harness.Plugin.SetRegistrarLockAsync(context, Ct);
+        var result = await harness.Plugin.SetRegistrarLockAsync(context, Ct);
 
-        Change(harness).Path.Should().Contain("a%2Fb.am").And.NotContain("a/b.am");
+        result.Outcome.Should().Be(PanelOperationOutcome.NotFound);
+        harness.Server.Requests.Should().BeEmpty();
     }
 
     /// <summary>The nameservers are sent as a complete ordered list.</summary>
