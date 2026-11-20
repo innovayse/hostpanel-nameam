@@ -1,3 +1,5 @@
+using Hostpanel.Sdk.Plugins.Registrar;
+
 namespace Innovayse.Hostpanel.Plugins.NameAm.Domain;
 
 /// <summary>A domain as the list of the account shows it.</summary>
@@ -19,6 +21,6 @@ public sealed record NameAmDomain(
     bool IsActive,
     DateTimeOffset? RegisteredAt,
     DateTimeOffset? ExpiresAt,
-    NameAmContact? Registrant,
+    RegistrarContact? Registrant,
     NameAmZone Zone,
     bool HasUnreadableRecords);

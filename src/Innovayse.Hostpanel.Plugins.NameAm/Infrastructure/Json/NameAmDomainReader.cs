@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Hostpanel.Sdk.Plugins.Registrar;
 using Innovayse.Hostpanel.Plugins.NameAm.Domain;
 using Innovayse.Hostpanel.Plugins.NameAm.Domain.Enums;
 
@@ -28,6 +29,7 @@ internal static class NameAmDomainReader
             throw new NameAmUnexpectedReplyException(NameAmUnexpectedKind.NotApi);
         }
 
+        var expected = NameAmDomainName.Normalize(domainName);
         foreach (var item in docs.EnumerateArray())
         {
             // The list may name just the first label in "domain" and the suffix in "tld".
@@ -39,7 +41,7 @@ internal static class NameAmDomainReader
 
             var suffix = NameAmJson.ReadString(item, NameAmMembers.Tld);
             var name = suffix is null ? label : $"{label}.{suffix}";
-            if (string.Equals(name, domainName, StringComparison.OrdinalIgnoreCase))
+            if (IsSameName(name, expected))
             {
                 return Read(item);
             }
@@ -84,17 +86,34 @@ internal static class NameAmDomainReader
             throw new NameAmUnexpectedReplyException(NameAmUnexpectedKind.NotApi);
         }
 
+        var expected = NameAmDomainName.Normalize(domainName);
         foreach (var item in root.EnumerateArray())
         {
             var available = NameAmJson.ReadBool(item, NameAmMembers.Available);
             var name = NameAmJson.ReadString(item, NameAmMembers.Domain);
-            if (available is not null && string.Equals(name, domainName, StringComparison.OrdinalIgnoreCase))
+            if (available is not null && IsSameName(name, expected))
             {
                 return available.Value;
             }
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// Tells whether a name Name.am lists is the name asked about. The listed name is written in the normalized form, as
+    /// the wanted one already is, so an Armenian name Name.am lists in its own script matches the <c>xn--</c> form the
+    /// plugin works with.
+    /// </summary>
+    /// <param name="listed">The name as Name.am gave it; may be absent.</param>
+    /// <param name="expected">
+    /// The name the plugin asks about, already normalized; absent when it is not a valid name, which matches nothing.
+    /// </param>
+    /// <returns><see langword="true"/> when both name the same domain.</returns>
+    private static bool IsSameName(string? listed, string? expected)
+    {
+        var normalized = NameAmDomainName.Normalize(listed);
+        return normalized is not null && string.Equals(normalized, expected, StringComparison.Ordinal);
     }
 
     /// <summary>Reads one entry of the domain list.</summary>
@@ -113,10 +132,18 @@ internal static class NameAmDomainReader
             unreadable);
     }
 
+    /// <summary>Reads an optional text, treating an empty one as absent, as the host does for an optional line.</summary>
+    /// <param name="text">The text; may be absent.</param>
+    /// <returns>The text, or <see langword="null"/> when it is absent or empty.</returns>
+    private static string? NullIfEmpty(string? text)
+    {
+        return string.IsNullOrEmpty(text) ? null : text;
+    }
+
     /// <summary>Reads the registrant contact of a domain.</summary>
     /// <param name="item">The domain entry.</param>
     /// <returns>The contact, or <see langword="null"/> when the entry shows none.</returns>
-    private static NameAmContact? ReadContact(JsonElement item)
+    private static RegistrarContact? ReadContact(JsonElement item)
     {
         if (!item.TryGetProperty(NameAmMembers.RegistrantContacts, out var contact)
             || contact.ValueKind != JsonValueKind.Object)
@@ -124,14 +151,14 @@ internal static class NameAmDomainReader
             return null;
         }
 
-        return new NameAmContact(
+        return new RegistrarContact(
             NameAmJson.ReadString(contact, NameAmMembers.FirstName) ?? string.Empty,
             NameAmJson.ReadString(contact, NameAmMembers.LastName) ?? string.Empty,
-            NameAmJson.ReadString(contact, NameAmMembers.Organization),
+            NullIfEmpty(NameAmJson.ReadString(contact, NameAmMembers.Organization)),
             NameAmJson.ReadString(contact, NameAmMembers.Email) ?? string.Empty,
             NameAmJson.ReadString(contact, NameAmMembers.Phone) ?? string.Empty,
             NameAmJson.ReadString(contact, NameAmMembers.Address1) ?? string.Empty,
-            NameAmJson.ReadString(contact, NameAmMembers.Address2),
+            NullIfEmpty(NameAmJson.ReadString(contact, NameAmMembers.Address2)),
             NameAmJson.ReadString(contact, NameAmMembers.City) ?? string.Empty,
             NameAmJson.ReadString(contact, NameAmMembers.State) ?? string.Empty,
             NameAmJson.ReadString(contact, NameAmMembers.Zip) ?? string.Empty,

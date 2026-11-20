@@ -39,11 +39,12 @@ internal sealed class NameAmZoneOperations
         RegistrarDomainContext context,
         CancellationToken ct)
     {
-        return await _runner.RunAsync(
+        return await _runner.RunOnDomainAsync(
             context.Connection,
-            async session =>
+            context.Domain.Name,
+            async (session, name) =>
             {
-                var domain = await session.FindDomainAsync(context.Domain.Name, ct);
+                var domain = await session.FindDomainAsync(name, ct);
                 if (domain is null)
                 {
                     return ValueResult<IReadOnlyList<RegistrarDnsRecord>, RegistrarRefusalReason>.NotFound();
@@ -59,6 +60,7 @@ internal sealed class NameAmZoneOperations
                 return ValueResult<IReadOnlyList<RegistrarDnsRecord>, RegistrarRefusalReason>.Done(records);
             },
             ValueResult<IReadOnlyList<RegistrarDnsRecord>, RegistrarRefusalReason>.Refused,
+            ValueResult<IReadOnlyList<RegistrarDnsRecord>, RegistrarRefusalReason>.NotFound,
             ct);
     }
 
@@ -77,11 +79,12 @@ internal sealed class NameAmZoneOperations
             return ActionResult.Refused(RegistrarRefusalReason.DnsRecordInvalid);
         }
 
-        return await _runner.RunAsync(
+        return await _runner.RunOnDomainAsync(
             context.Connection,
-            async session =>
+            context.Domain.Name,
+            async (session, name) =>
             {
-                var domain = await session.FindDomainAsync(context.Domain.Name, ct);
+                var domain = await session.FindDomainAsync(name, ct);
                 if (domain is null)
                 {
                     return ActionResult.NotFound();
@@ -90,9 +93,10 @@ internal sealed class NameAmZoneOperations
                 RequireReadableZone(domain);
                 return domain.Zone.Contains(record)
                     ? ActionResult.AlreadyDone()
-                    : await WriteAsync(session, context.Domain.Name, domain.Zone.Adding(record), ct);
+                    : await WriteAsync(session, name, domain.Zone.Adding(record), ct);
             },
             ActionResult.Refused,
+            ActionResult.NotFound,
             ct);
     }
 
@@ -112,11 +116,12 @@ internal sealed class NameAmZoneOperations
             return ActionResult.Refused(RegistrarRefusalReason.DnsRecordInvalid);
         }
 
-        return await _runner.RunAsync(
+        return await _runner.RunOnDomainAsync(
             context.Connection,
-            async session =>
+            context.Domain.Name,
+            async (session, name) =>
             {
-                var domain = await session.FindDomainAsync(context.Domain.Name, ct);
+                var domain = await session.FindDomainAsync(name, ct);
                 if (domain is null)
                 {
                     return ActionResult.NotFound();
@@ -132,9 +137,10 @@ internal sealed class NameAmZoneOperations
 
                 return zone.ContainsContent(updated) && current.IsSameRecord(updated)
                     ? ActionResult.AlreadyDone()
-                    : await WriteAsync(session, context.Domain.Name, zone.Replacing(current, updated), ct);
+                    : await WriteAsync(session, name, zone.Replacing(current, updated), ct);
             },
             ActionResult.Refused,
+            ActionResult.NotFound,
             ct);
     }
 
@@ -147,11 +153,12 @@ internal sealed class NameAmZoneOperations
     public async Task<ActionResult> DeleteDnsRecordAsync(RegistrarDnsRecordRemovalContext context, CancellationToken ct)
     {
         var record = NameAmRecordMapper.ToZone(context.Record);
-        return await _runner.RunAsync(
+        return await _runner.RunOnDomainAsync(
             context.Connection,
-            async session =>
+            context.Domain.Name,
+            async (session, name) =>
             {
-                var domain = await session.FindDomainAsync(context.Domain.Name, ct);
+                var domain = await session.FindDomainAsync(name, ct);
                 if (domain is null)
                 {
                     return ActionResult.NotFound();
@@ -159,10 +166,11 @@ internal sealed class NameAmZoneOperations
 
                 RequireReadableZone(domain);
                 return domain.Zone.Contains(record)
-                    ? await WriteAsync(session, context.Domain.Name, domain.Zone.Removing(record), ct)
+                    ? await WriteAsync(session, name, domain.Zone.Removing(record), ct)
                     : ActionResult.AlreadyDone();
             },
             ActionResult.Refused,
+            ActionResult.NotFound,
             ct);
     }
 
@@ -179,17 +187,17 @@ internal sealed class NameAmZoneOperations
 
     /// <summary>Writes the edited zone.</summary>
     /// <param name="session">The signed in session.</param>
-    /// <param name="domainName">The domain.</param>
+    /// <param name="domain">The domain name.</param>
     /// <param name="zone">The complete zone to write.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>Done, not found, or a refusal.</returns>
     private static async Task<ActionResult> WriteAsync(
         INameAmSession session,
-        string domainName,
+        NameAmDomainName domain,
         NameAmZone zone,
         CancellationToken ct)
     {
-        var outcome = await session.UpdateDomainAsync(domainName, NameAmDomainChange.ForZone(zone), ct);
+        var outcome = await session.UpdateDomainAsync(domain, NameAmDomainChange.ForZone(zone), ct);
         return NameAmOutcomes.ResultForChange(outcome, RegistrarRefusalReason.DnsRecordInvalid);
     }
 }

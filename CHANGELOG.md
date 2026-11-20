@@ -6,8 +6,21 @@ All notable changes to this plugin are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.1.0]
+
+### Added
+
+- Names are normalized in one place: lower case, every label converted to its ASCII form (the Armenian `.հայ` zone becomes `xn--y9a3aq`) and checked against the label rules. Check, register, transfer, renew and every change use that form, and the domain list is compared in it, so a name Name.am lists in its own script is found. Verify against the vendor docs whether Name.am wants the script or the ASCII form.
+- Tests for the readers of the product list, the sign in and the JSON helpers, for the name rules, for the refused choices and for two operations that renew the token at once.
+
 ### Changed
 
+- A registration or a transfer that asks for WHOIS privacy is refused as `Other` with nothing sent. The choice was dropped before without a word. Verify against the vendor docs which cart item field carries it. A registration that asks for automatic renewal is not refused: Name.am has none, and the host renews the domain by itself with its own renewals.
+- A renewal where the host holds an expiry and Name.am lists the domain without one is refused as `Other` and nothing is bought. It used to throw `DomainShowsNoExpiry`, so the host retried for ever. A host that holds no expiry still renews at once. The kind `DomainShowsNoExpiry` is removed.
+- The plugin uses the contact type of the SDK. `NameAmContact` and its mapper are removed; only the check of what Name.am requires of a registrant stays.
+- Built on `Hostpanel.Sdk` 3.10.0, pinned as `[3.10.0]`. The plugin uses no member added after 3.7.0, so `minHostVersion` is unchanged.
+- Two operations that find the token rejected at the same moment may each sign in. This is accepted and documented, and a test pins it.
+- `docs/host-removal.md` was checked against the host: its Name.am provider is still in place, so the list stands.
 - The access token of Name.am is kept in the plugin data store of the host (`IPluginStore`, taken by the constructor) under a key that carries a digest of the address, the account and the test mode. An operation resumes on the kept token and signs in only when none is kept, so the host no longer signs in for every operation. A request answered with 401 renews the token once and is sent again; the connection test always signs in; a rejected account drops the kept token. The plugin still keeps no state in memory.
 - The plugin reads the same settings keys the host provider stored (`email`, `password`, `api_url`, `test_mode`) and addresses a domain by its name only, so domains registered through the host provider keep working whatever registrar reference the host stored for them. Tests pin both.
 

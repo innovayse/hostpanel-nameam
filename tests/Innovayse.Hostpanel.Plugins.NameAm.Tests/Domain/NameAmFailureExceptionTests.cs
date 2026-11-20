@@ -37,7 +37,6 @@ public sealed class NameAmFailureExceptionTests
     [InlineData(NameAmUnexpectedKind.UnexpectedStatus)]
     [InlineData(NameAmUnexpectedKind.NoProofOfPurchase)]
     [InlineData(NameAmUnexpectedKind.ListNeverEnds)]
-    [InlineData(NameAmUnexpectedKind.DomainShowsNoExpiry)]
     [InlineData(NameAmUnexpectedKind.UnreadableWhois)]
     [InlineData(NameAmUnexpectedKind.UnreadableZone)]
     public void Unexpected_HasAFixedPhrasePerKind(NameAmUnexpectedKind kind)

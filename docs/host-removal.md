@@ -1,6 +1,6 @@
 # Removing the built in Name.am provider from the host
 
-The host removal is a separate change in the Hostpanel repository and it deletes the provider completely. These are the places that name Name.am today. Find them by the names, not by position.
+The host removal is a separate change in the Hostpanel repository and it deletes the provider completely. The host still carries its own Name.am provider at the time of writing, so nothing below has been done yet. These are the places that name Name.am today. Find them by the names, not by position.
 
 - **Backend, delete**
   - `backend/src/Innovayse.Hostpanel.Infrastructure/Integrations/NameAm/` (all 13 files: `NameAmClient`, `NameAmRegistrarProvider`, `NameAmTokenStore`, `NameAmConnectionProbe`, the eight `NameAm*Wire` records and `Settings/NameAmOptions`).

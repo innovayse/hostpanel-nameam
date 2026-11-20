@@ -40,8 +40,6 @@ public sealed class NameAmUnexpectedReplyException : Exception
             NameAmUnexpectedKind.UnexpectedStatus => "Name.am answered a status that settles nothing for this call.",
             NameAmUnexpectedKind.NoProofOfPurchase => "Name.am did not confirm the purchase.",
             NameAmUnexpectedKind.ListNeverEnds => "The domain list of Name.am did not end.",
-            NameAmUnexpectedKind.DomainShowsNoExpiry =>
-                "Name.am lists the domain without an expiry, so a repeated renewal cannot be recognised.",
             NameAmUnexpectedKind.UnreadableWhois => "Name.am gave no usable dates for the domain.",
             NameAmUnexpectedKind.UnreadableZone =>
                 "The DNS zone holds a record that could not be read, so it was not rewritten.",

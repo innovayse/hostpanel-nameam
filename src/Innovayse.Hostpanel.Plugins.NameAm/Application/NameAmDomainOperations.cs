@@ -96,11 +96,12 @@ internal sealed class NameAmDomainOperations
         RegistrarDomainContext context,
         CancellationToken ct)
     {
-        return await _runner.RunAsync(
+        return await _runner.RunOnDomainAsync(
             context.Connection,
-            async session =>
+            context.Domain.Name,
+            async (session, name) =>
             {
-                var answer = await session.GetTransferCodeAsync(context.Domain.Name, ct);
+                var answer = await session.GetTransferCodeAsync(name, ct);
                 if (answer.Outcome == NameAmLookupOutcome.NotFound)
                 {
                     return ValueResult<RegistrarEppCode, RegistrarRefusalReason>.NotFound();
@@ -114,6 +115,7 @@ internal sealed class NameAmDomainOperations
                 return ValueResult<RegistrarEppCode, RegistrarRefusalReason>.Done(new RegistrarEppCode(answer.Code));
             },
             ValueResult<RegistrarEppCode, RegistrarRefusalReason>.Refused,
+            ValueResult<RegistrarEppCode, RegistrarRefusalReason>.NotFound,
             ct);
     }
 
@@ -127,21 +129,19 @@ internal sealed class NameAmDomainOperations
         RegistrarDomainContext context,
         CancellationToken ct)
     {
-        return await _runner.RunAsync(
+        return await _runner.RunOnDomainAsync(
             context.Connection,
-            async session =>
+            context.Domain.Name,
+            async (session, name) =>
             {
-                var domain = await session.FindDomainAsync(context.Domain.Name, ct);
+                var domain = await session.FindDomainAsync(name, ct);
                 var registrant = domain?.Registrant;
-                if (registrant is null)
-                {
-                    return ValueResult<RegistrarContact, RegistrarRefusalReason>.NotFound();
-                }
-
-                var contact = NameAmContactMapper.ToRegistrar(registrant);
-                return ValueResult<RegistrarContact, RegistrarRefusalReason>.Done(contact);
+                return registrant is null
+                    ? ValueResult<RegistrarContact, RegistrarRefusalReason>.NotFound()
+                    : ValueResult<RegistrarContact, RegistrarRefusalReason>.Done(registrant);
             },
             ValueResult<RegistrarContact, RegistrarRefusalReason>.Refused,
+            ValueResult<RegistrarContact, RegistrarRefusalReason>.NotFound,
             ct);
     }
 
@@ -151,7 +151,7 @@ internal sealed class NameAmDomainOperations
     /// <returns>Done, not found, or a refusal; an incomplete contact is refused without a request.</returns>
     public async Task<ActionResult> SetContactAsync(RegistrarContactContext context, CancellationToken ct)
     {
-        var contact = NameAmContactMapper.From(context.Contact);
+        var contact = context.Contact;
         if (!contact.IsCompleteForPurchase())
         {
             return ActionResult.Refused(RegistrarRefusalReason.ContactInvalid);
@@ -177,11 +177,12 @@ internal sealed class NameAmDomainOperations
         RegistrarWhoisContext context,
         CancellationToken ct)
     {
-        return await _runner.RunAsync(
+        return await _runner.RunOnDomainAsync(
             context.Connection,
-            async session =>
+            context.DomainName,
+            async (session, name) =>
             {
-                var domain = await session.FindDomainAsync(context.DomainName, ct);
+                var domain = await session.FindDomainAsync(name, ct);
                 if (domain is null)
                 {
                     return ValueResult<RegistrarWhois, RegistrarRefusalReason>.NotFound();
@@ -200,12 +201,13 @@ internal sealed class NameAmDomainOperations
                 return ValueResult<RegistrarWhois, RegistrarRefusalReason>.Done(whois);
             },
             ValueResult<RegistrarWhois, RegistrarRefusalReason>.Refused,
+            ValueResult<RegistrarWhois, RegistrarRefusalReason>.NotFound,
             ct);
     }
 
     /// <summary>Sends one change of a domain.</summary>
     /// <param name="connection">The account.</param>
-    /// <param name="domainName">The domain.</param>
+    /// <param name="domainName">The domain name as the host stores it.</param>
     /// <param name="change">What to change.</param>
     /// <param name="declined">The reason when Name.am turns the change down.</param>
     /// <param name="ct">Cancellation token.</param>
@@ -217,21 +219,23 @@ internal sealed class NameAmDomainOperations
         RegistrarRefusalReason declined,
         CancellationToken ct)
     {
-        return await _runner.RunAsync(
+        return await _runner.RunOnDomainAsync(
             connection,
-            async session =>
+            domainName,
+            async (session, name) =>
             {
-                var outcome = await session.UpdateDomainAsync(domainName, change, ct);
+                var outcome = await session.UpdateDomainAsync(name, change, ct);
                 return NameAmOutcomes.ResultForChange(outcome, declined);
             },
             ActionResult.Refused,
+            ActionResult.NotFound,
             ct);
     }
 
     /// <summary>Names the registrant the way a WHOIS record shows it: the organisation, or else the person.</summary>
     /// <param name="registrant">The registrant contact, or <see langword="null"/> when Name.am shows none.</param>
     /// <returns>The name; empty when there is no contact.</returns>
-    private static string RegistrantOf(NameAmContact? registrant)
+    private static string RegistrantOf(RegistrarContact? registrant)
     {
         if (registrant is null)
         {
