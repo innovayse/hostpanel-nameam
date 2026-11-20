@@ -64,6 +64,38 @@ internal sealed class NameAmSessionRunner
     }
 
     /// <summary>
+    /// Signs in and runs the requests of one operation on a domain the host names. The name is normalized first, once,
+    /// so every request of the operation uses the one form Name.am is given and its lists are compared with.
+    /// </summary>
+    /// <typeparam name="TResult">The result type of the operation.</typeparam>
+    /// <param name="registrar">The account the host sent with the operation.</param>
+    /// <param name="domainName">The domain name as the host stores it.</param>
+    /// <param name="work">The requests of the operation, run only with a signed in session and a valid name.</param>
+    /// <param name="refuse">Builds the result of a refusal from its reason.</param>
+    /// <param name="notFound">Builds the result for a name that is not a domain name.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>
+    /// The result of <paramref name="work"/>, <paramref name="notFound"/> without a request for a name that is not valid,
+    /// or the refusal of <see cref="RunAsync{TResult}"/> for an account that is incomplete or rejected.
+    /// </returns>
+    public Task<TResult> RunOnDomainAsync<TResult>(
+        RegistrarConnection registrar,
+        string domainName,
+        Func<INameAmSession, NameAmDomainName, Task<TResult>> work,
+        Func<RegistrarRefusalReason, TResult> refuse,
+        Func<TResult> notFound,
+        CancellationToken ct)
+    {
+        var name = NameAmDomainName.Parse(domainName);
+        if (name is null)
+        {
+            return Task.FromResult(notFound());
+        }
+
+        return RunAsync(registrar, session => work(session, name), refuse, ct);
+    }
+
+    /// <summary>
     /// Checks that the host can sign in to Name.am with the saved account. It always signs in, whatever token is kept,
     /// so it reflects what Name.am accepts now. Unlike every other operation it answers instead of throwing when
     /// Name.am cannot be reached.

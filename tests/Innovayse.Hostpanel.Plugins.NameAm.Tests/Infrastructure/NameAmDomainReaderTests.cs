@@ -69,6 +69,37 @@ public sealed class NameAmDomainReaderTests
         Find(pending, "example.am").Present().IsActive.Should().BeFalse();
     }
 
+    /// <summary>
+    /// A domain Name.am lists in the Armenian script is found by the ASCII form the plugin works with, and the other way
+    /// round, whatever the case.
+    /// </summary>
+    [Fact]
+    public void Find_MatchesAnArmenianNameInEitherForm()
+    {
+        const string listedInScript = """{"docs":[{"domain":"Example","tld":"\u0540\u0531\u0545","status":"active"}]}""";
+        const string listedAscii = """{"docs":[{"domain":"example","tld":"xn--y9a3aq","status":"active"}]}""";
+
+        Find(listedInScript, "example.xn--y9a3aq").Should().NotBeNull();
+        Find(listedAscii, "example.xn--y9a3aq").Should().NotBeNull();
+        Find(listedAscii, "other.xn--y9a3aq").Should().BeNull();
+    }
+
+    /// <summary>An empty organisation or second address line of the contact is absent, as the host stores it.</summary>
+    [Fact]
+    public void Find_ReadsAnEmptyOptionalLineOfTheContactAsAbsent()
+    {
+        var domain = Find(
+            """
+            {"docs":[{"domain":"example","tld":"am",
+             "registrantContacts":{"firstName":"Ani","organization":"","address2":"","lastName":"Hakobyan"}}]}
+            """,
+            "example.am").Present();
+
+        var contact = domain.Registrant.Present();
+        contact.Organization.Should().BeNull();
+        contact.Address2.Should().BeNull();
+    }
+
     /// <summary>Dates that cannot be read are absent, never a guess.</summary>
     [Fact]
     public void Find_WithUnreadableDates_ReadsThemAsAbsent()

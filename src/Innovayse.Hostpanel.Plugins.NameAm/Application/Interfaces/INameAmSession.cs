@@ -25,12 +25,12 @@ public interface INameAmSession
     /// Looks a domain up in the list of the account, following the pages of the list until it is found or the last page
     /// is read. Read only.
     /// </summary>
-    /// <param name="domainName">The fully qualified domain name.</param>
+    /// <param name="domain">The domain name.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The domain, or <see langword="null"/> when the account does not hold it.</returns>
     /// <exception cref="NameAmUnavailableException">Name.am gave no answer the plugin can use.</exception>
     /// <exception cref="NameAmUnexpectedReplyException">The answer is not the API or proves nothing.</exception>
-    Task<NameAmDomain?> FindDomainAsync(string domainName, CancellationToken ct);
+    Task<NameAmDomain?> FindDomainAsync(NameAmDomainName domain, CancellationToken ct);
 
     /// <summary>Buys an item. Only an answer that lists the purchased item counts as bought.</summary>
     /// <param name="purchase">The item.</param>
@@ -41,21 +41,21 @@ public interface INameAmSession
     Task<NameAmWriteOutcome> PurchaseAsync(NameAmPurchase purchase, CancellationToken ct);
 
     /// <summary>Changes one thing of a domain.</summary>
-    /// <param name="domainName">The fully qualified domain name.</param>
+    /// <param name="domain">The domain name.</param>
     /// <param name="change">What to change.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>How Name.am answered.</returns>
     /// <exception cref="NameAmUnavailableException">Name.am gave no answer the plugin can use.</exception>
     /// <exception cref="NameAmUnexpectedReplyException">The answer is not the API or proves nothing.</exception>
-    Task<NameAmWriteOutcome> UpdateDomainAsync(string domainName, NameAmDomainChange change, CancellationToken ct);
+    Task<NameAmWriteOutcome> UpdateDomainAsync(NameAmDomainName domain, NameAmDomainChange change, CancellationToken ct);
 
     /// <summary>Reads the authorization code of a domain. Read only.</summary>
-    /// <param name="domainName">The fully qualified domain name.</param>
+    /// <param name="domain">The domain name.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>Whether the domain is held and the code Name.am gave for it.</returns>
     /// <exception cref="NameAmUnavailableException">Name.am gave no answer the plugin can use.</exception>
     /// <exception cref="NameAmUnexpectedReplyException">The answer is not the API or proves nothing.</exception>
-    Task<NameAmTransferCode> GetTransferCodeAsync(string domainName, CancellationToken ct);
+    Task<NameAmTransferCode> GetTransferCodeAsync(NameAmDomainName domain, CancellationToken ct);
 
     /// <summary>Reads the product list with the prices of every top level domain. Read only.</summary>
     /// <param name="ct">Cancellation token.</param>

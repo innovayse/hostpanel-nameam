@@ -1,3 +1,4 @@
+using Hostpanel.Sdk.Plugins.Registrar;
 using Innovayse.Hostpanel.Plugins.NameAm.Domain;
 using Innovayse.Hostpanel.Plugins.NameAm.Domain.Enums;
 using Innovayse.Hostpanel.Plugins.NameAm.Infrastructure.Wire;
@@ -14,7 +15,7 @@ public sealed class NameAmSecretPrintingTests
     private const string Code = "epp-secret-8842";
 
     /// <summary>A contact, invented.</summary>
-    private static readonly NameAmContact Contact = new(
+    private static readonly RegistrarContact Contact = new(
         "Ani",
         "Hakobyan",
         null,

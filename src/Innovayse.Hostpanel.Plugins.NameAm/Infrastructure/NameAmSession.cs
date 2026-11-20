@@ -66,7 +66,7 @@ internal sealed class NameAmSession : INameAmSession
     }
 
     /// <inheritdoc/>
-    public async Task<NameAmDomain?> FindDomainAsync(string domainName, CancellationToken ct)
+    public async Task<NameAmDomain?> FindDomainAsync(NameAmDomainName domain, CancellationToken ct)
     {
         for (var page = 1; page <= NameAmLimits.MaxListPages; page++)
         {
@@ -75,7 +75,7 @@ internal sealed class NameAmSession : INameAmSession
             reply.RequireSuccess();
 
             using var document = NameAmJson.Parse(reply.Body);
-            var found = NameAmDomainReader.Find(document.RootElement, domainName);
+            var found = NameAmDomainReader.Find(document.RootElement, domain.Full);
             if (found is not null)
             {
                 return found;
@@ -100,20 +100,20 @@ internal sealed class NameAmSession : INameAmSession
 
     /// <inheritdoc/>
     public async Task<NameAmWriteOutcome> UpdateDomainAsync(
-        string domainName,
+        NameAmDomainName domain,
         NameAmDomainChange change,
         CancellationToken ct)
     {
         var json = NameAmJson.Write(NameAmWireMapper.ToUpdate(change));
-        var path = NameAmEndpoints.DomainPath(domainName);
+        var path = NameAmEndpoints.DomainPath(domain.Full);
         var reply = await SendAsync(HttpMethod.Put, path, json, NameAmOperation.UpdateDomain, ct);
         return NameAmWriteReader.ReadUpdate(reply);
     }
 
     /// <inheritdoc/>
-    public async Task<NameAmTransferCode> GetTransferCodeAsync(string domainName, CancellationToken ct)
+    public async Task<NameAmTransferCode> GetTransferCodeAsync(NameAmDomainName domain, CancellationToken ct)
     {
-        var path = NameAmEndpoints.DomainPath(domainName) + NameAmEndpoints.TransferSuffix;
+        var path = NameAmEndpoints.DomainPath(domain.Full) + NameAmEndpoints.TransferSuffix;
         var reply = await SendAsync(HttpMethod.Get, path, null, NameAmOperation.ReadTransferCode, ct);
         if (reply.Class == NameAmStatusClass.NotFound)
         {

@@ -1,3 +1,4 @@
+using Hostpanel.Sdk.Plugins.Registrar;
 using Innovayse.Hostpanel.Plugins.NameAm.Domain;
 using Innovayse.Hostpanel.Plugins.NameAm.Domain.Enums;
 
@@ -114,7 +115,7 @@ internal static class NameAmWireMapper
     /// <returns>
     /// The block; an absent organisation or second address line is an empty text, as Name.am expects.
     /// </returns>
-    public static NameAmContactWire ToContact(NameAmContact contact)
+    public static NameAmContactWire ToContact(RegistrarContact contact)
     {
         return new NameAmContactWire(
             contact.FirstName,

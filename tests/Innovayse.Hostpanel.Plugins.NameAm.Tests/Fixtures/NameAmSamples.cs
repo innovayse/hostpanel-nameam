@@ -70,7 +70,7 @@ public static class NameAmSamples
     public static RegistrarRegisterContext Register(bool testMode = false)
     {
         IReadOnlyList<string> nameservers = ["ns1.example.test", "ns2.example.test"];
-        return new RegistrarRegisterContext(Connection(testMode), DomainName, 1, true, true, nameservers, Contact);
+        return new RegistrarRegisterContext(Connection(testMode), DomainName, 1, false, false, nameservers, Contact);
     }
 
     /// <summary>Builds an incoming transfer of the sample domain.</summary>

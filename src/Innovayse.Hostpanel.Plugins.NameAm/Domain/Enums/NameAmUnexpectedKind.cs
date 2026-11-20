@@ -27,9 +27,6 @@ public enum NameAmUnexpectedKind
     /// <summary>The domain list never reached its last page.</summary>
     ListNeverEnds = 6,
 
-    /// <summary>The domain is listed without an expiry although the host holds one.</summary>
-    DomainShowsNoExpiry = 7,
-
     /// <summary>The domain is listed without the dates a WHOIS record needs.</summary>
     UnreadableWhois = 8,
 

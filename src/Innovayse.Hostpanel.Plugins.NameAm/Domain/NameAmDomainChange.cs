@@ -1,3 +1,5 @@
+using Hostpanel.Sdk.Plugins.Registrar;
+
 namespace Innovayse.Hostpanel.Plugins.NameAm.Domain;
 
 /// <summary>
@@ -14,7 +16,7 @@ public sealed record NameAmDomainChange(
     bool? TransferLock,
     IReadOnlyList<string>? Nameservers,
     IReadOnlyList<NameAmZoneRecord>? Zone,
-    NameAmContact? Contact)
+    RegistrarContact? Contact)
 {
     /// <summary>Builds the change of the WHOIS privacy switch.</summary>
     /// <param name="enabled">The wanted state.</param>
@@ -51,7 +53,7 @@ public sealed record NameAmDomainChange(
     /// <summary>Builds the change of the contact.</summary>
     /// <param name="contact">The contact for every role.</param>
     /// <returns>The change.</returns>
-    public static NameAmDomainChange ForContact(NameAmContact contact)
+    public static NameAmDomainChange ForContact(RegistrarContact contact)
     {
         return new NameAmDomainChange(null, null, null, null, contact);
     }

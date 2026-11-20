@@ -1,14 +1,16 @@
+using Hostpanel.Sdk.Plugins.Registrar;
 using Innovayse.Hostpanel.Plugins.NameAm.Domain;
 
 namespace Innovayse.Hostpanel.Plugins.NameAm.Tests.Domain;
 
 /// <summary>
-/// The rules for a contact: when it is complete enough to order with, and that it never prints personal data.
+/// What Name.am requires of a contact before it is ordered with: the checks run on the contact type of the SDK, the one
+/// contact model of the plugin.
 /// </summary>
-public sealed class NameAmContactTests
+public sealed class NameAmContactChecksTests
 {
     /// <summary>A complete contact, invented.</summary>
-    private static readonly NameAmContact Complete = new(
+    private static readonly RegistrarContact Complete = new(
         "Ani",
         "Hakobyan",
         null,
@@ -58,7 +60,7 @@ public sealed class NameAmContactTests
         contact.IsCompleteForPurchase().Should().BeFalse();
     }
 
-    /// <summary>The printed form shows the country and nothing personal.</summary>
+    /// <summary>The printed form of the contact shows the country and nothing personal.</summary>
     [Fact]
     public void ToString_MasksThePersonalData()
     {

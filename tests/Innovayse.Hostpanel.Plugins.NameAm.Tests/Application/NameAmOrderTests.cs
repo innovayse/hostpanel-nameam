@@ -639,21 +639,122 @@ public sealed class NameAmOrderTests
     }
 
     /// <summary>
-    /// A host that holds an expiry while the account lists none cannot have a repeat recognised, so the call throws and
-    /// nothing is bought blind.
+    /// A host that holds an expiry while the account lists none cannot have a repeat recognised, so the renewal is
+    /// refused and nothing is bought blind. A refusal is an answer, so the host does not retry for ever.
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
-    public async Task Renew_WhenTheHostHoldsAnExpiryButTheListShowsNone_Throws()
+    public async Task Renew_WhenTheHostHoldsAnExpiryButTheListShowsNone_IsRefusedAndBuysNothing()
     {
         var harness = new NameAmHarness();
         harness.Server.AddDomain(NameAmSamples.DomainName).Expiration = null;
 
-        var act = () => harness.Plugin.RenewAsync(NameAmSamples.Renew(1, HeldExpiry), CancellationToken.None);
+        var result = await harness.Plugin.RenewAsync(NameAmSamples.Renew(1, HeldExpiry), CancellationToken.None);
 
-        var thrown = await act.Should().ThrowExactlyAsync<NameAmUnexpectedReplyException>();
-        thrown.Which.Kind.Should().Be(NameAmUnexpectedKind.DomainShowsNoExpiry);
+        result.Outcome.Should().Be(PanelOperationOutcome.Refused);
+        result.Reason.Should().Be(RegistrarRefusalReason.Other);
         harness.Server.Purchases.Should().BeEmpty();
+    }
+
+    /// <summary>
+    /// A host that holds no expiry renews at once even when the list shows none: there is nothing to compare, and the
+    /// refusal above is only for a comparison that cannot be made.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task Renew_WhenTheHostHoldsNoExpiryAndTheListShowsNone_RenewsAtOnce()
+    {
+        var harness = new NameAmHarness();
+        harness.Server.AddDomain(NameAmSamples.DomainName).Expiration = null;
+
+        var result = await harness.Plugin.RenewAsync(NameAmSamples.Renew(1, null), CancellationToken.None);
+
+        result.Outcome.Should().Be(PanelOperationOutcome.Succeeded);
+        harness.Server.Purchases.Should().ContainSingle();
+    }
+
+    /// <summary>
+    /// A registration that asks for WHOIS privacy is refused without a request, because Name.am takes no such choice
+    /// with an order and a silent drop would leave the registrant exposed.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task Register_WithWhoisPrivacy_IsRefusedAndSendsNothing()
+    {
+        var harness = new NameAmHarness();
+        var context = NameAmSamples.Register() with { WhoisPrivacy = true };
+
+        var result = await harness.Plugin.RegisterAsync(context, CancellationToken.None);
+
+        result.Outcome.Should().Be(PanelOperationOutcome.Refused);
+        result.Reason.Should().Be(RegistrarRefusalReason.Other);
+        harness.Server.Requests.Should().BeEmpty();
+    }
+
+    /// <summary>
+    /// A registration that asks for automatic renewal is ordered like any other, because Name.am has no automatic
+    /// renewal and the host renews the domain by itself with its own renewals.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task Register_WithAutoRenew_IsOrdered()
+    {
+        var harness = new NameAmHarness();
+        var context = NameAmSamples.Register() with { AutoRenew = true };
+
+        await harness.Plugin.RegisterAsync(context, CancellationToken.None);
+
+        var item = harness.Server.Purchases.Should().ContainSingle().Which;
+        ((string?)item["type"]).Should().Be("domain_registration");
+    }
+
+    /// <summary>A transfer that asks for WHOIS privacy is refused without a request, for the same reason.</summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task Transfer_WithWhoisPrivacy_IsRefusedAndSendsNothing()
+    {
+        var harness = new NameAmHarness();
+        var context = NameAmSamples.Transfer() with { WhoisPrivacy = true };
+
+        var result = await harness.Plugin.TransferAsync(context, CancellationToken.None);
+
+        result.Outcome.Should().Be(PanelOperationOutcome.Refused);
+        result.Reason.Should().Be(RegistrarRefusalReason.Other);
+        harness.Server.Requests.Should().BeEmpty();
+    }
+
+    /// <summary>
+    /// A name in capitals is bought in lower case, and an Armenian name is sent in its ASCII form, the one the
+    /// registrar lists.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task Register_WithAnArmenianName_SendsTheNormalizedName()
+    {
+        var harness = new NameAmHarness();
+        var context = NameAmSamples.Register() with { DomainName = "Example.\u0570\u0561\u0575" };
+
+        var result = await harness.Plugin.RegisterAsync(context, CancellationToken.None);
+
+        result.Outcome.Should().Be(PanelOperationOutcome.Succeeded);
+        var item = harness.Server.Purchases.Should().ContainSingle().Which;
+        ((string?)item["domain"]).Should().Be("example.xn--y9a3aq");
+        ((string?)item["name"]).Should().Be("xn--y9a3aq");
+    }
+
+    /// <summary>A repeat of an Armenian registration meets the domain the list shows and buys nothing twice.</summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task Register_OfAnArmenianNameTwice_BuysOnce()
+    {
+        var harness = new NameAmHarness();
+        var context = NameAmSamples.Register() with { DomainName = "example.\u0570\u0561\u0575" };
+
+        await harness.Plugin.RegisterAsync(context, CancellationToken.None);
+        var repeat = await harness.Plugin.RegisterAsync(context, CancellationToken.None);
+
+        repeat.Outcome.Should().Be(PanelOperationOutcome.AlreadyApplied);
+        harness.Server.Purchases.Should().ContainSingle();
     }
 
     /// <summary>

@@ -57,10 +57,19 @@ internal sealed class NameAmOrderOperations
             ct);
     }
 
-    /// <summary>Registers a domain, or answers the one the account already holds.</summary>
-    /// <param name="context">The account, the name, the term, the nameservers and the contact.</param>
+    /// <summary>
+    /// Registers a domain, or answers the one the account already holds. The WHOIS privacy choice is refused, not
+    /// dropped: no cart field of Name.am that carries it is known, and a domain bought without the privacy the customer
+    /// paid for would expose the registrant. The automatic renewal choice is not refused: Name.am has no automatic
+    /// renewal, and the host renews the domain by itself with its own renewals, so the choice needs nothing from the
+    /// registrar.
+    /// </summary>
+    /// <param name="context">The account, the name, the term, the choices, the nameservers and the contact.</param>
     /// <param name="ct">Cancellation token.</param>
-    /// <returns>The order, already applied for a domain the account holds, or a refusal.</returns>
+    /// <returns>
+    /// The order, already applied for a domain the account holds, or a refusal; the reason is
+    /// <see cref="RegistrarRefusalReason.Other"/> when WHOIS privacy is asked for.
+    /// </returns>
     public async Task<ValueResult<RegistrarOrder, RegistrarRefusalReason>> RegisterAsync(
         RegistrarRegisterContext context,
         CancellationToken ct)
@@ -71,7 +80,13 @@ internal sealed class NameAmOrderOperations
             return ValueResult<RegistrarOrder, RegistrarRefusalReason>.Refused(RegistrarRefusalReason.TldNotSupported);
         }
 
-        var contact = NameAmContactMapper.From(context.Contact);
+        if (context.WhoisPrivacy)
+        {
+            _logger.LogWarning("A registration asks for WHOIS privacy; nothing was ordered.");
+            return ValueResult<RegistrarOrder, RegistrarRefusalReason>.Refused(RegistrarRefusalReason.Other);
+        }
+
+        var contact = context.Contact;
         if (!contact.IsCompleteForPurchase())
         {
             _logger.LogWarning("The registrant contact of a registration is incomplete; nothing was ordered.");
@@ -101,10 +116,17 @@ internal sealed class NameAmOrderOperations
             ct);
     }
 
-    /// <summary>Starts an incoming transfer, or answers the one the account already holds.</summary>
-    /// <param name="context">The account, the name, the authorization code and the contact.</param>
+    /// <summary>
+    /// Starts an incoming transfer, or answers the one the account already holds. The WHOIS privacy choice is refused,
+    /// not dropped, for the reason given at <see cref="RegisterAsync"/>. A transfer context carries no automatic
+    /// renewal choice.
+    /// </summary>
+    /// <param name="context">The account, the name, the authorization code, the choice and the contact.</param>
     /// <param name="ct">Cancellation token.</param>
-    /// <returns>The order, already applied for a domain the account holds, or a refusal.</returns>
+    /// <returns>
+    /// The order, already applied for a domain the account holds, or a refusal; the reason is
+    /// <see cref="RegistrarRefusalReason.Other"/> when WHOIS privacy is asked for.
+    /// </returns>
     public async Task<ValueResult<RegistrarOrder, RegistrarRefusalReason>> TransferAsync(
         RegistrarTransferContext context,
         CancellationToken ct)
@@ -120,7 +142,13 @@ internal sealed class NameAmOrderOperations
             return ValueResult<RegistrarOrder, RegistrarRefusalReason>.Refused(RegistrarRefusalReason.EppCodeInvalid);
         }
 
-        var contact = NameAmContactMapper.From(context.Contact);
+        if (context.WhoisPrivacy)
+        {
+            _logger.LogWarning("A transfer asks for WHOIS privacy; nothing was ordered.");
+            return ValueResult<RegistrarOrder, RegistrarRefusalReason>.Refused(RegistrarRefusalReason.Other);
+        }
+
+        var contact = context.Contact;
         if (!contact.IsCompleteForPurchase())
         {
             _logger.LogWarning("The registrant contact of a transfer is incomplete; nothing was ordered.");
@@ -145,7 +173,9 @@ internal sealed class NameAmOrderOperations
 
     /// <summary>
     /// Renews a domain. The answer of Name.am carries no expiry, so a repeat after a lost answer is told apart by the
-    /// expiry the domain list shows against the one the host held before the first call.
+    /// expiry the domain list shows against the one the host held before the first call. When the host holds an expiry
+    /// and Name.am lists the domain without one, the two cannot be compared: nothing is bought and the renewal is
+    /// refused as <see cref="RegistrarRefusalReason.Other"/>, so the host reports it instead of retrying for ever.
     /// </summary>
     /// <remarks>
     /// The SDK lets the host call without the expiry it held (<see cref="RegistrarRenewContext.CurrentExpiresAt"/> is
@@ -159,9 +189,6 @@ internal sealed class NameAmOrderOperations
     /// The order, already applied for a domain that was renewed, not found for a domain the account does not hold, or a
     /// refusal.
     /// </returns>
-    /// <exception cref="NameAmUnexpectedReplyException">
-    /// The host holds an expiry but Name.am lists none, so a repeated renewal cannot be recognised.
-    /// </exception>
     public async Task<ValueResult<RegistrarOrder, RegistrarRefusalReason>> RenewAsync(
         RegistrarRenewContext context,
         CancellationToken ct)
@@ -182,10 +209,16 @@ internal sealed class NameAmOrderOperations
             context.Connection,
             async session =>
             {
-                var domain = await session.FindDomainAsync(name.Full, ct);
+                var domain = await session.FindDomainAsync(name, ct);
                 if (domain is null)
                 {
                     return ValueResult<RegistrarOrder, RegistrarRefusalReason>.NotFound();
+                }
+
+                if (HoldsExpiryTheListLacks(context, domain))
+                {
+                    _logger.LogWarning("A renewal cannot be checked against a list with no expiry; nothing was bought.");
+                    return ValueResult<RegistrarOrder, RegistrarRefusalReason>.Refused(RegistrarRefusalReason.Other);
                 }
 
                 if (IsAlreadyRenewed(context, domain))
@@ -207,7 +240,7 @@ internal sealed class NameAmOrderOperations
                 // attempt.
                 if (outcome is NameAmWriteOutcome.Declined or NameAmWriteOutcome.DomainUnavailable)
                 {
-                    var listed = await session.FindDomainAsync(name.Full, ct);
+                    var listed = await session.FindDomainAsync(name, ct);
                     if (listed is not null && IsAlreadyRenewed(context, listed))
                     {
                         _logger.LogWarning(
@@ -236,11 +269,12 @@ internal sealed class NameAmOrderOperations
         RegistrarDomainContext context,
         CancellationToken ct)
     {
-        return await _runner.RunAsync(
+        return await _runner.RunOnDomainAsync(
             context.Connection,
-            async session =>
+            context.Domain.Name,
+            async (session, name) =>
             {
-                var domain = await session.FindDomainAsync(context.Domain.Name, ct);
+                var domain = await session.FindDomainAsync(name, ct);
                 if (domain is null)
                 {
                     return ValueResult<RegistrarOrder, RegistrarRefusalReason>.NotFound();
@@ -250,6 +284,7 @@ internal sealed class NameAmOrderOperations
                 return ValueResult<RegistrarOrder, RegistrarRefusalReason>.Done(order);
             },
             ValueResult<RegistrarOrder, RegistrarRefusalReason>.Refused,
+            ValueResult<RegistrarOrder, RegistrarRefusalReason>.NotFound,
             ct);
     }
 
@@ -293,7 +328,7 @@ internal sealed class NameAmOrderOperations
         CancellationToken ct)
     {
         var name = purchase.Domain.Full;
-        var held = await session.FindDomainAsync(name, ct);
+        var held = await session.FindDomainAsync(purchase.Domain, ct);
         if (held is not null)
         {
             return ValueResult<RegistrarOrder, RegistrarRefusalReason>.AlreadyDone(HeldOrder(name, held, polls));
@@ -310,7 +345,7 @@ internal sealed class NameAmOrderOperations
         // Out of funds or not allowed says nothing about an earlier attempt; any other refusal might be one.
         if (outcome is not (NameAmWriteOutcome.InsufficientFunds or NameAmWriteOutcome.NotAuthorised))
         {
-            held = await session.FindDomainAsync(name, ct);
+            held = await session.FindDomainAsync(purchase.Domain, ct);
             if (held is not null)
             {
                 _logger.LogWarning(
@@ -334,31 +369,32 @@ internal sealed class NameAmOrderOperations
     }
 
     /// <summary>
+    /// Tells whether the host holds an expiry that the domain list cannot be compared with, because it lists the domain
+    /// without one. Renewing blind could charge twice, so such a renewal is not bought.
+    /// </summary>
+    /// <param name="context">The renewal.</param>
+    /// <param name="domain">The domain as the account lists it.</param>
+    /// <returns><see langword="true"/> when the host holds an expiry and the list shows none.</returns>
+    private static bool HoldsExpiryTheListLacks(RegistrarRenewContext context, NameAmDomain domain)
+    {
+        return context.CurrentExpiresAt is not null && domain.ExpiresAt is null;
+    }
+
+    /// <summary>
     /// Tells whether the listed expiry already covers the years of a renewal on top of the expiry the host held.
     /// </summary>
     /// <param name="context">The renewal.</param>
     /// <param name="domain">The domain as the account lists it.</param>
     /// <returns>
     /// <see langword="true"/> when an earlier call of this renewal evidently went through; <see langword="false"/> when
-    /// it did not, and also when the host held no expiry, because then there is nothing to compare with.
+    /// it did not, and also when the host held no expiry or the list shows none, because then there is nothing to
+    /// compare.
     /// </returns>
-    /// <exception cref="NameAmUnexpectedReplyException">
-    /// The host holds an expiry but the domain is listed without one. Renewing blind could charge twice and refusing
-    /// would hide a renewal that happened, so the host retries.
-    /// </exception>
     private static bool IsAlreadyRenewed(RegistrarRenewContext context, NameAmDomain domain)
     {
-        if (context.CurrentExpiresAt is not { } before)
-        {
-            return false;
-        }
-
-        if (domain.ExpiresAt is not { } listed)
-        {
-            throw new NameAmUnexpectedReplyException(NameAmUnexpectedKind.DomainShowsNoExpiry);
-        }
-
-        return listed >= before.AddYears(context.Years);
+        return context.CurrentExpiresAt is { } before
+            && domain.ExpiresAt is { } listed
+            && listed >= before.AddYears(context.Years);
     }
 
     /// <summary>Builds the order for a domain whose renewal already went through.</summary>

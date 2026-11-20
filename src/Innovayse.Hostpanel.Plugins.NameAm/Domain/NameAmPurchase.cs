@@ -1,5 +1,6 @@
 using System.Text;
 using Hostpanel.Sdk.Plugins.Diagnostics;
+using Hostpanel.Sdk.Plugins.Registrar;
 using Innovayse.Hostpanel.Plugins.NameAm.Domain.Enums;
 
 namespace Innovayse.Hostpanel.Plugins.NameAm.Domain;
@@ -19,7 +20,7 @@ public sealed record NameAmPurchase(
     NameAmPurchaseKind Kind,
     NameAmDomainName Domain,
     int Years,
-    NameAmContact? Contact,
+    RegistrarContact? Contact,
     string? TransferCode,
     IReadOnlyList<string> Nameservers)
 {

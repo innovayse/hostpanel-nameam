@@ -168,10 +168,32 @@ public sealed class NameAmTokenTests
         var session = (await api.OpenSessionAsync(connection, CancellationToken.None)).Present();
         await tokens.SaveAsync(connection, StubNameAmServer.Token, CancellationToken.None);
 
-        var found = await session.FindDomainAsync(NameAmSamples.DomainName, CancellationToken.None);
+        var name = NameAmDomainName.Parse(NameAmSamples.DomainName).Present();
+        var found = await session.FindDomainAsync(name, CancellationToken.None);
 
         found.Should().NotBeNull();
         SignIns(harness).Should().Be(0);
+    }
+
+    /// <summary>
+    /// Two operations that find the token rejected at the same moment both succeed: Name.am accepts every token it
+    /// issued, so the sign ins are not serialised, and the last token saved is the one kept. This is the behaviour the
+    /// README states, pinned so a change to it is deliberate.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task TwoOperationsOnARejectedToken_BothSucceed_AndOneTokenIsKept()
+    {
+        var harness = HarnessWithDomain();
+        await CheckAsync(harness);
+        await harness.Store.SetAsync(await TokenKeyAsync(harness), StaleToken, CancellationToken.None);
+
+        var results = await Task.WhenAll(CheckAsync(harness), CheckAsync(harness));
+
+        results.Should().OnlyContain(result => result.Outcome == PanelOperationOutcome.Succeeded);
+        SignIns(harness).Should().BeInRange(2, 3);
+        (await harness.Store.GetAsync(await TokenKeyAsync(harness), CancellationToken.None))
+            .Should().Be(StubNameAmServer.Token);
     }
 
     /// <summary>
