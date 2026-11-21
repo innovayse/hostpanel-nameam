@@ -5,7 +5,7 @@
 [Name.am on the plugin marketplace](https://plugins-hostpanel.innovayse.com/plugins/nameam) |
 [Discord](https://discord.gg/NfqTkyTgD)
 
-Owned and published by Innovayse. The domain registrar [Name.am](https://name.am), the reseller of Armenian domains, for [Hostpanel](https://github.com/innovayse/hostpanel), as an installable registrar plugin. It is built only against the published [`Hostpanel.Sdk`](https://www.nuget.org/packages/Hostpanel.Sdk) package (pinned to 3.10.0) and does not reference the host. The code was moved out of the Hostpanel host, which is why it keeps the licence of the host (`AGPL-3.0-or-later`) and the notice of its contributors.
+Owned and published by Innovayse. The domain registrar [Name.am](https://name.am), the reseller of Armenian domains, for [Hostpanel](https://github.com/innovayse/hostpanel), as an installable registrar plugin. It is built only against the published [`Hostpanel.Sdk`](https://www.nuget.org/packages/Hostpanel.Sdk) package (pinned to 3.11.0) and does not reference the host. The code was moved out of the Hostpanel host, which is why it keeps the licence of the host (`AGPL-3.0-or-later`) and the notice of its contributors.
 
 ## What it does
 
@@ -53,7 +53,7 @@ The keys are the ones the host already stores for Name.am, so values saved befor
 | `api_url` | url | no | The address of the API. Empty means `https://api.name.am`. Only `https` addresses with no embedded login are accepted, because the password travels to it. |
 | `test_mode` | boolean | no | Adds `testmode=1` to every request, the sign in included, so no real domain is bought. |
 
-The host fills `RegistrarConnection` from these settings: `email` is the account name, `password` is the API key, `api_url` and `test_mode` keep their names. An account that is missing, or an address that is not allowed, is refused as access denied and nothing is sent.
+The host builds `RegistrarConnection` from these settings by the `connectionRole` each declares in `plugin.json` (SDK 3.11.0): `email` is the `accountName`, `password` the `apiKey`, `api_url` the `apiUrl` and `test_mode` the `testMode`. An account that is missing, or an address that is not allowed, is refused as access denied and nothing is sent.
 
 ## Behaviour the contract fixes
 
