@@ -123,6 +123,24 @@ public sealed partial class PluginManifestTests
             "password");
     }
 
+    /// <summary>
+    /// The settings declare which member of the connection each one fills, so the host builds the connection from them
+    /// whatever they are called: the e-mail address is the account name and the password is the API key.
+    /// </summary>
+    [Fact]
+    public void Settings_DeclareTheConnectionRoleOfEverySetting()
+    {
+        var roles = ReadManifest().Settings.ToDictionary(setting => setting.Key, setting => setting.ConnectionRole);
+
+        roles.Should().Equal(new Dictionary<string, RegistrarConnectionRole?>
+        {
+            ["email"] = RegistrarConnectionRole.AccountName,
+            ["password"] = RegistrarConnectionRole.ApiKey,
+            ["api_url"] = RegistrarConnectionRole.ApiUrl,
+            ["test_mode"] = RegistrarConnectionRole.TestMode,
+        });
+    }
+
     /// <summary>English, Russian and Armenian define the same keys.</summary>
     [Fact]
     public void Locales_DefineTheSameKeysInEveryLanguage()
