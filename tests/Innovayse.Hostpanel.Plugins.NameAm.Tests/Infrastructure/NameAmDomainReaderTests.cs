@@ -169,6 +169,72 @@ public sealed class NameAmDomainReaderTests
     }
 
     /// <summary>
+    /// A page is read into names and expiry dates: a label and a suffix are joined and written in the normalized form,
+    /// a full name is kept and an unreadable expiry is absent.
+    /// </summary>
+    [Fact]
+    public void ReadPage_ReadsTheNamesAndExpiryDates()
+    {
+        using var document = JsonDocument.Parse(
+            """
+            {"docs":[
+              {"domain":"Example","tld":"AM","expiration":"2027-03-15T00:00:00"},
+              {"domain":"full.am","expiration":"not a date"},
+              {"domain":"Second","tld":"AM"}],
+             "hasNextPage":true}
+            """);
+
+        var page = NameAmDomainReader.ReadPage(document.RootElement, 1);
+
+        page.Domains.Should().Equal(
+            new NameAmListedDomain("example.am", new DateTimeOffset(2027, 3, 15, 0, 0, 0, TimeSpan.Zero)),
+            new NameAmListedDomain("full.am", null),
+            new NameAmListedDomain("second.am", null));
+        page.HasNext.Should().BeTrue();
+    }
+
+    /// <summary>The last page, as the count of pages tells it, has no next page.</summary>
+    [Fact]
+    public void ReadPage_OnTheLastPage_HasNoNext()
+    {
+        using var document = JsonDocument.Parse("""{"docs":[],"totalPages":2}""");
+
+        var page = NameAmDomainReader.ReadPage(document.RootElement, 2);
+
+        page.Domains.Should().BeEmpty();
+        page.HasNext.Should().BeFalse();
+    }
+
+    /// <summary>An entry without a name or with an invalid one is not dropped: the page is not the API.</summary>
+    /// <param name="entry">The entry.</param>
+    [Theory]
+    [InlineData("""{"tld":"am"}""")]
+    [InlineData("""{"domain":"no suffix"}""")]
+    public void ReadPage_WithAnEntryThatHasNoValidName_Throws(string entry)
+    {
+        using var document = JsonDocument.Parse($$"""{"docs":[{{entry}}]}""");
+
+        var act = () => NameAmDomainReader.ReadPage(document.RootElement, 1);
+
+        act.Should().ThrowExactly<NameAmUnexpectedReplyException>().Which.Kind.Should().Be(NameAmUnexpectedKind.NotApi);
+    }
+
+    /// <summary>A page that is not a list of domains is not read as an empty list.</summary>
+    /// <param name="json">The page.</param>
+    [Theory]
+    [InlineData("[]")]
+    [InlineData("{}")]
+    [InlineData("""{"docs":{}}""")]
+    public void ReadPage_WithAPageThatIsNotTheApi_Throws(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+
+        var act = () => NameAmDomainReader.ReadPage(document.RootElement, 1);
+
+        act.Should().ThrowExactly<NameAmUnexpectedReplyException>().Which.Kind.Should().Be(NameAmUnexpectedKind.NotApi);
+    }
+
+    /// <summary>
     /// The availability answer is read for the name asked about, and a name it does not mention is not available.
     /// </summary>
     [Fact]

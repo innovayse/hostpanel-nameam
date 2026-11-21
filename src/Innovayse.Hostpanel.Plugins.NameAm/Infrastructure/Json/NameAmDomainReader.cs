@@ -22,32 +22,42 @@ internal static class NameAmDomainReader
     /// <exception cref="NameAmUnexpectedReplyException">The page is not a list of domains.</exception>
     public static NameAmDomain? Find(JsonElement root, string domainName)
     {
-        if (root.ValueKind != JsonValueKind.Object
-            || !root.TryGetProperty(NameAmMembers.Docs, out var docs)
-            || docs.ValueKind != JsonValueKind.Array)
-        {
-            throw new NameAmUnexpectedReplyException(NameAmUnexpectedKind.NotApi);
-        }
-
         var expected = NameAmDomainName.Normalize(domainName);
-        foreach (var item in docs.EnumerateArray())
+        foreach (var item in Entries(root))
         {
-            // The list may name just the first label in "domain" and the suffix in "tld".
-            var label = NameAmJson.ReadString(item, NameAmMembers.Domain);
-            if (label is null)
-            {
-                continue;
-            }
-
-            var suffix = NameAmJson.ReadString(item, NameAmMembers.Tld);
-            var name = suffix is null ? label : $"{label}.{suffix}";
-            if (IsSameName(name, expected))
+            if (IsSameName(NameOf(item), expected))
             {
                 return Read(item);
             }
         }
 
         return null;
+    }
+
+    /// <summary>Reads the names and expiry dates of one page of the domain list.</summary>
+    /// <param name="root">The root element of the page.</param>
+    /// <param name="page">The number of the page that was read.</param>
+    /// <returns>The domains of the page, and whether another page follows.</returns>
+    /// <exception cref="NameAmUnexpectedReplyException">
+    /// The page is not a list of domains, or an entry has no name or a name that is not a valid domain name: the list is
+    /// not read in part, because a domain left out would read as a domain the account does not hold.
+    /// </exception>
+    public static NameAmDomainPage ReadPage(JsonElement root, int page)
+    {
+        List<NameAmListedDomain> domains = [];
+        foreach (var item in Entries(root))
+        {
+            var name = NameAmDomainName.Normalize(NameOf(item));
+            if (name is null)
+            {
+                throw new NameAmUnexpectedReplyException(NameAmUnexpectedKind.NotApi);
+            }
+
+            var expiresAt = NameAmDate.Parse(NameAmJson.ReadString(item, NameAmMembers.Expiration));
+            domains.Add(new NameAmListedDomain(name, expiresAt));
+        }
+
+        return new NameAmDomainPage(domains, HasNextPage(root, page));
     }
 
     /// <summary>
@@ -114,6 +124,39 @@ internal static class NameAmDomainReader
     {
         var normalized = NameAmDomainName.Normalize(listed);
         return normalized is not null && string.Equals(normalized, expected, StringComparison.Ordinal);
+    }
+
+    /// <summary>Opens the entries of one page of the domain list.</summary>
+    /// <param name="root">The root element of the page.</param>
+    /// <returns>The entries.</returns>
+    /// <exception cref="NameAmUnexpectedReplyException">The page is not a list of domains.</exception>
+    private static JsonElement.ArrayEnumerator Entries(JsonElement root)
+    {
+        if (root.ValueKind != JsonValueKind.Object
+            || !root.TryGetProperty(NameAmMembers.Docs, out var docs)
+            || docs.ValueKind != JsonValueKind.Array)
+        {
+            throw new NameAmUnexpectedReplyException(NameAmUnexpectedKind.NotApi);
+        }
+
+        return docs.EnumerateArray();
+    }
+
+    /// <summary>
+    /// Reads the name of an entry. The list may name just the first label in "domain" and the suffix in "tld".
+    /// </summary>
+    /// <param name="item">The entry.</param>
+    /// <returns>The name as Name.am gave it, or <see langword="null"/> when the entry names none.</returns>
+    private static string? NameOf(JsonElement item)
+    {
+        var label = NameAmJson.ReadString(item, NameAmMembers.Domain);
+        if (label is null)
+        {
+            return null;
+        }
+
+        var suffix = NameAmJson.ReadString(item, NameAmMembers.Tld);
+        return suffix is null ? label : $"{label}.{suffix}";
     }
 
     /// <summary>Reads one entry of the domain list.</summary>

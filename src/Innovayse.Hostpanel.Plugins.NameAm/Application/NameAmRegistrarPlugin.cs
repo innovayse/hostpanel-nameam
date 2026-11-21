@@ -14,8 +14,8 @@ namespace Innovayse.Hostpanel.Plugins.NameAm.Application;
 
 /// <summary>
 /// The Name.am domain registrar plugin: the entry point named in <c>plugin.json</c>. It implements the domain
-/// operations of <see cref="IRegistrarOperationsPlugin"/> and the WHOIS lookup of <see cref="IRegistrarWhoisPlugin"/>,
-/// and is the one place that composes the Infrastructure client, since the host builds the plugin from its
+/// operations of <see cref="IRegistrarOperationsPlugin"/>, the WHOIS lookup of <see cref="IRegistrarWhoisPlugin"/> and
+/// the domain list of <see cref="IRegistrarDomainListPlugin"/>, and is the one place that composes the Infrastructure client, since the host builds the plugin from its
 /// configuration and its transport.
 /// </summary>
 /// <remarks>
@@ -28,7 +28,7 @@ namespace Innovayse.Hostpanel.Plugins.NameAm.Application;
 /// transfer. A secret, a contact detail and the text of Name.am never reach a result, a log line or an exception
 /// message.
 /// </remarks>
-public sealed class NameAmRegistrarPlugin : RegistrarProviderBase, IRegistrarOperationsPlugin, IRegistrarWhoisPlugin
+public sealed class NameAmRegistrarPlugin : RegistrarProviderBase, IRegistrarOperationsPlugin, IRegistrarWhoisPlugin, IRegistrarDomainListPlugin
 {
     /// <summary>The plugin id as declared in plugin.json.</summary>
     public const string PluginId = "nameam";
@@ -236,6 +236,14 @@ public sealed class NameAmRegistrarPlugin : RegistrarProviderBase, IRegistrarOpe
         CancellationToken ct)
     {
         return _orders.GetTldPricingAsync(context, ct);
+    }
+
+    /// <inheritdoc/>
+    public Task<ValueResult<RegistrarDomainPage, RegistrarRefusalReason>> ListDomainsAsync(
+        RegistrarDomainListContext context,
+        CancellationToken ct)
+    {
+        return _domains.ListDomainsAsync(context, ct);
     }
 
     /// <inheritdoc/>

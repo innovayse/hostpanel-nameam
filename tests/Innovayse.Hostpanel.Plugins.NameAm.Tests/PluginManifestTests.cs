@@ -94,15 +94,30 @@ public sealed partial class PluginManifestTests
         var capabilities = ReadManifest().Capabilities;
         var plugin = typeof(NameAmRegistrarPlugin);
 
-        capabilities.Should().BeEquivalentTo(PluginCapabilities.RegistrarOperations, PluginCapabilities.RegistrarWhois);
+        capabilities.Should().BeEquivalentTo(
+            PluginCapabilities.RegistrarOperations,
+            PluginCapabilities.RegistrarWhois,
+            PluginCapabilities.RegistrarDomainList);
         typeof(IRegistrarOperationsPlugin).IsAssignableFrom(plugin).Should()
             .Be(capabilities.Contains(PluginCapabilities.RegistrarOperations));
         typeof(IRegistrarWhoisPlugin).IsAssignableFrom(plugin).Should()
             .Be(capabilities.Contains(PluginCapabilities.RegistrarWhois));
+        typeof(IRegistrarDomainListPlugin).IsAssignableFrom(plugin).Should()
+            .Be(capabilities.Contains(PluginCapabilities.RegistrarDomainList));
         typeof(IRegistrarEmailForwardingPlugin).IsAssignableFrom(plugin).Should()
             .Be(capabilities.Contains(PluginCapabilities.RegistrarEmailForwarding));
         typeof(IRegistrarDnsManagementPlugin).IsAssignableFrom(plugin).Should()
             .Be(capabilities.Contains(PluginCapabilities.RegistrarDnsManagement));
+    }
+
+    /// <summary>
+    /// The plugin reads members that SDK 3.11.0 added (the domain list and the extended attributes), so the manifest
+    /// asks for a host that provides them.
+    /// </summary>
+    [Fact]
+    public void Manifest_AsksForAHostThatProvidesTheSdk3_11Members()
+    {
+        ReadManifest().MinHostVersion.Should().Be("0.8.0");
     }
 
     /// <summary>

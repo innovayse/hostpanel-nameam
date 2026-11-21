@@ -6,6 +6,18 @@ All notable changes to this plugin are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.3.0]
+
+### Added
+
+- The plugin implements `IRegistrarDomainListPlugin` and lists the capability `registrarDomainList`. `ListDomainsAsync` reads one page of `GET /client/domains` per call and answers the domain names with their expiry dates. The cursor is the number of the next page, and the last page has none. A cursor that is not a positive whole number is refused as `Other`. The lookup of a single domain reads the list through the same call. A page with an entry that has no name or an invalid one throws instead of leaving the entry out, so a domain is never missing from the list unseen.
+
+### Changed
+
+- A registration, a transfer or a contact change that carries extended attributes is refused as `Other` with nothing sent. No field of Name.am that carries them is known, and ordering without them would register a domain without what the registry asked for. Verify against the vendor docs whether the cart item or the domain update takes registry attributes; when they are known they are sent instead of refused.
+- A registration, a transfer or a contact change whose administrative, technical or billing contact differs from the registrant is refused as `Other` with nothing sent, because Name.am support for the roles is unverified and only the registrant would be sent.
+- `minHostVersion` is now 0.8.0, because the plugin reads members that SDK 3.11.0 added.
+
 ## [1.2.0]
 
 ### Changed

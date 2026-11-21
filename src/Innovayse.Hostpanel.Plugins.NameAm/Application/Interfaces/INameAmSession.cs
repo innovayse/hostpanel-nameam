@@ -32,6 +32,14 @@ public interface INameAmSession
     /// <exception cref="NameAmUnexpectedReplyException">The answer is not the API or proves nothing.</exception>
     Task<NameAmDomain?> FindDomainAsync(NameAmDomainName domain, CancellationToken ct);
 
+    /// <summary>Reads one page of the domain list of the account. Read only.</summary>
+    /// <param name="page">The number of the page, starting at 1.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The domains the page names, and whether another page follows.</returns>
+    /// <exception cref="NameAmUnavailableException">Name.am gave no answer the plugin can use.</exception>
+    /// <exception cref="NameAmUnexpectedReplyException">The answer is not the API or proves nothing.</exception>
+    Task<NameAmDomainPage> ListDomainsPageAsync(int page, CancellationToken ct);
+
     /// <summary>Buys an item. Only an answer that lists the purchased item counts as bought.</summary>
     /// <param name="purchase">The item.</param>
     /// <param name="ct">Cancellation token.</param>

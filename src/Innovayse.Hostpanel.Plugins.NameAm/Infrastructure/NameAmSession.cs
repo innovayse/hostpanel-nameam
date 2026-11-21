@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json;
 using Innovayse.Hostpanel.Plugins.NameAm.Application.Interfaces;
 using Innovayse.Hostpanel.Plugins.NameAm.Domain;
 using Innovayse.Hostpanel.Plugins.NameAm.Domain.Enums;
@@ -70,11 +71,7 @@ internal sealed class NameAmSession : INameAmSession
     {
         for (var page = 1; page <= NameAmLimits.MaxListPages; page++)
         {
-            var path = $"{NameAmEndpoints.Domains}?{NameAmEndpoints.PageParameter}={page}";
-            var reply = await SendAsync(HttpMethod.Get, path, null, NameAmOperation.ListDomains, ct);
-            reply.RequireSuccess();
-
-            using var document = NameAmJson.Parse(reply.Body);
+            using var document = await ReadDomainPageAsync(page, ct);
             var found = NameAmDomainReader.Find(document.RootElement, domain.Full);
             if (found is not null)
             {
@@ -88,6 +85,13 @@ internal sealed class NameAmSession : INameAmSession
         }
 
         throw new NameAmUnexpectedReplyException(NameAmUnexpectedKind.ListNeverEnds);
+    }
+
+    /// <inheritdoc/>
+    public async Task<NameAmDomainPage> ListDomainsPageAsync(int page, CancellationToken ct)
+    {
+        using var document = await ReadDomainPageAsync(page, ct);
+        return NameAmDomainReader.ReadPage(document.RootElement, page);
     }
 
     /// <inheritdoc/>
@@ -135,6 +139,20 @@ internal sealed class NameAmSession : INameAmSession
 
         using var document = NameAmJson.Parse(reply.Body);
         return NameAmProductReader.Read(document.RootElement);
+    }
+
+    /// <summary>Reads one page of the domain list of the account; the one path to the list.</summary>
+    /// <param name="page">The number of the page, starting at 1.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The parsed page; the caller disposes it.</returns>
+    /// <exception cref="NameAmUnavailableException">Name.am gave no answer the plugin can use.</exception>
+    /// <exception cref="NameAmUnexpectedReplyException">The answer is not the API or proves nothing.</exception>
+    private async Task<JsonDocument> ReadDomainPageAsync(int page, CancellationToken ct)
+    {
+        var path = $"{NameAmEndpoints.Domains}?{NameAmEndpoints.PageParameter}={page}";
+        var reply = await SendAsync(HttpMethod.Get, path, null, NameAmOperation.ListDomains, ct);
+        reply.RequireSuccess();
+        return NameAmJson.Parse(reply.Body);
     }
 
     /// <summary>
