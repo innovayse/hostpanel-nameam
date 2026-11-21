@@ -37,6 +37,14 @@ public static class NameAmSamples
         "0010",
         "AM");
 
+    /// <summary>Gets contacts for the other roles that differ from the registrant. Invented.</summary>
+    public static RegistrarRoleContacts RoleContacts { get; } =
+        new(Contact with { FirstName = "Other" }, null, null);
+
+    /// <summary>Gets one extended attribute of the kind a registry asks for. Invented.</summary>
+    public static IReadOnlyDictionary<string, string> ExtendedAttributes { get; } =
+        new Dictionary<string, string> { ["registrant-kind"] = "individual" };
+
     /// <summary>Builds the account the stand-in accepts.</summary>
     /// <param name="testMode">Whether the account asks for test mode.</param>
     /// <returns>The connection.</returns>

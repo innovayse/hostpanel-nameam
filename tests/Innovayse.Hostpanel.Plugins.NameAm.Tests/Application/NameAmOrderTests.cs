@@ -724,6 +724,72 @@ public sealed class NameAmOrderTests
     }
 
     /// <summary>
+    /// A registration that carries extended attributes is refused without a request: no field of Name.am that carries
+    /// them is known, and an order without them would register a domain without what the registry asked for.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task Register_WithExtendedAttributes_IsRefusedAndSendsNothing()
+    {
+        var harness = new NameAmHarness();
+        var context = NameAmSamples.Register() with { ExtendedAttributes = NameAmSamples.ExtendedAttributes };
+
+        var result = await harness.Plugin.RegisterAsync(context, CancellationToken.None);
+
+        result.Outcome.Should().Be(PanelOperationOutcome.Refused);
+        result.Reason.Should().Be(RegistrarRefusalReason.Other);
+        harness.Server.Requests.Should().BeEmpty();
+    }
+
+    /// <summary>
+    /// A registration whose other roles have a contact that differs from the registrant is refused without a request:
+    /// the roles Name.am supports are unverified, so only the registrant would be sent.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task Register_WithRoleContactsThatDiffer_IsRefusedAndSendsNothing()
+    {
+        var harness = new NameAmHarness();
+        var context = NameAmSamples.Register() with { RoleContacts = NameAmSamples.RoleContacts };
+
+        var result = await harness.Plugin.RegisterAsync(context, CancellationToken.None);
+
+        result.Outcome.Should().Be(PanelOperationOutcome.Refused);
+        result.Reason.Should().Be(RegistrarRefusalReason.Other);
+        harness.Server.Requests.Should().BeEmpty();
+    }
+
+    /// <summary>A transfer whose other roles differ from the registrant is refused without a request.</summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task Transfer_WithRoleContactsThatDiffer_IsRefusedAndSendsNothing()
+    {
+        var harness = new NameAmHarness();
+        var context = NameAmSamples.Transfer() with { RoleContacts = NameAmSamples.RoleContacts };
+
+        var result = await harness.Plugin.TransferAsync(context, CancellationToken.None);
+
+        result.Outcome.Should().Be(PanelOperationOutcome.Refused);
+        result.Reason.Should().Be(RegistrarRefusalReason.Other);
+        harness.Server.Requests.Should().BeEmpty();
+    }
+
+    /// <summary>A transfer that carries extended attributes is refused without a request, for the same reason.</summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task Transfer_WithExtendedAttributes_IsRefusedAndSendsNothing()
+    {
+        var harness = new NameAmHarness();
+        var context = NameAmSamples.Transfer() with { ExtendedAttributes = NameAmSamples.ExtendedAttributes };
+
+        var result = await harness.Plugin.TransferAsync(context, CancellationToken.None);
+
+        result.Outcome.Should().Be(PanelOperationOutcome.Refused);
+        result.Reason.Should().Be(RegistrarRefusalReason.Other);
+        harness.Server.Requests.Should().BeEmpty();
+    }
+
+    /// <summary>
     /// A name in capitals is bought in lower case, and an Armenian name is sent in its ASCII form, the one the
     /// registrar lists.
     /// </summary>

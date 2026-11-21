@@ -1,3 +1,4 @@
+using System.Globalization;
 using Hostpanel.Sdk.Plugins.Enums;
 using Hostpanel.Sdk.Plugins.Registrar;
 using Hostpanel.Sdk.Plugins.Results;
@@ -9,13 +10,16 @@ namespace Innovayse.Hostpanel.Plugins.NameAm.Application;
 
 /// <summary>
 /// The operations on a domain the account holds: the nameservers, the WHOIS privacy and transfer lock switches, the
-/// authorization code, the contact and the WHOIS lookup. Name.am changes a domain with one call that sets the wanted
+/// authorization code, the contact, the WHOIS lookup and the list of the domains. Name.am changes a domain with one call that sets the wanted
 /// state, so a repeat of a change ends in the same state and is answered as a success.
 /// </summary>
 internal sealed class NameAmDomainOperations
 {
     /// <summary>The name shown as the registrar that holds every domain of the account.</summary>
     public const string RegistrarName = "Name.am";
+
+    /// <summary>The number of the first page of the domain list.</summary>
+    private const int FirstPage = 1;
 
     /// <summary>Opens the session every operation needs.</summary>
     private readonly NameAmSessionRunner _runner;
@@ -148,9 +152,17 @@ internal sealed class NameAmDomainOperations
     /// <summary>Replaces the contact of every role of a domain.</summary>
     /// <param name="context">The account, the domain and the contact.</param>
     /// <param name="ct">Cancellation token.</param>
-    /// <returns>Done, not found, or a refusal; an incomplete contact is refused without a request.</returns>
+    /// <returns>
+    /// Done, not found, or a refusal; an incomplete contact, an extended attribute or a contact of another role that
+    /// differs from the registrant is refused without a request (see <see cref="NameAmUnsupportedInput"/>).
+    /// </returns>
     public async Task<ActionResult> SetContactAsync(RegistrarContactContext context, CancellationToken ct)
     {
+        if (NameAmUnsupportedInput.IsAsked(context.Contact, context.RoleContacts, context.ExtendedAttributes))
+        {
+            return ActionResult.Refused(RegistrarRefusalReason.Other);
+        }
+
         var contact = context.Contact;
         if (!contact.IsCompleteForPurchase())
         {
@@ -202,6 +214,45 @@ internal sealed class NameAmDomainOperations
             },
             ValueResult<RegistrarWhois, RegistrarRefusalReason>.Refused,
             ValueResult<RegistrarWhois, RegistrarRefusalReason>.NotFound,
+            ct);
+    }
+
+    /// <summary>Lists the domains of the account one page at a time.</summary>
+    /// <param name="context">The account and the cursor.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>
+    /// The page, with the number of the next page as the cursor and no cursor on the last page. A cursor that is not a
+    /// positive whole number is refused as <see cref="RegistrarRefusalReason.Other"/>: the host only sends back a cursor
+    /// this plugin gave it, so such a value is a defect, not a path.
+    /// </returns>
+    public async Task<ValueResult<RegistrarDomainPage, RegistrarRefusalReason>> ListDomainsAsync(
+        RegistrarDomainListContext context,
+        CancellationToken ct)
+    {
+        var page = FirstPage;
+        if (context.Cursor is not null
+            && (!int.TryParse(context.Cursor, NumberStyles.None, CultureInfo.InvariantCulture, out page)
+                || page < FirstPage))
+        {
+            return ValueResult<RegistrarDomainPage, RegistrarRefusalReason>.Refused(RegistrarRefusalReason.Other);
+        }
+
+        return await _runner.RunAsync(
+            context.Connection,
+            async session =>
+            {
+                var answer = await session.ListDomainsPageAsync(page, ct);
+                IReadOnlyList<RegistrarListedDomain> domains =
+                [
+                    .. answer.Domains.Select(domain => new RegistrarListedDomain(
+                        new RegistrarDomain(domain.Name, domain.Name),
+                        domain.ExpiresAt)),
+                ];
+                var next = answer.HasNext ? (page + 1).ToString(CultureInfo.InvariantCulture) : null;
+                return ValueResult<RegistrarDomainPage, RegistrarRefusalReason>.Done(
+                    new RegistrarDomainPage(domains, next));
+            },
+            ValueResult<RegistrarDomainPage, RegistrarRefusalReason>.Refused,
             ct);
     }
 

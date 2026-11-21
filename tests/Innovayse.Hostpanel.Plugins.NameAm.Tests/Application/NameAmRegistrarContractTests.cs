@@ -214,6 +214,16 @@ public sealed class NameAmRegistrarContractTests
         await RegistrarContract.AssertWhoisAnswersAsync(harness.Plugin, whois, Ct);
     }
 
+    /// <summary>The optional reads the plugin implements, among them the domain list, answer values.</summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task OptionalReads_AnswerValues()
+    {
+        var harness = HarnessWithDomain();
+
+        await RegistrarContract.AssertOptionalReadsAnswerValuesAsync(harness.Plugin, NameAmSamples.DomainContext(), Ct);
+    }
+
     /// <summary>
     /// A domain the account does not hold is not found for every operation that can say so, and nothing throws.
     /// </summary>

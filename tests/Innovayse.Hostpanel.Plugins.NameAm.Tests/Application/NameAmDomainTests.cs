@@ -397,6 +397,42 @@ public sealed class NameAmDomainTests
     }
 
     /// <summary>
+    /// A change of the contact that carries extended attributes is refused without a request, because no field of
+    /// Name.am that carries them is known and they must not be dropped.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task SetContact_WithExtendedAttributes_IsRefusedAndSendsNothing()
+    {
+        var harness = HarnessWithDomain();
+        var context = ContactChange(NameAmSamples.Contact) with { ExtendedAttributes = NameAmSamples.ExtendedAttributes };
+
+        var result = await harness.Plugin.SetContactAsync(context, Ct);
+
+        result.Outcome.Should().Be(PanelOperationOutcome.Refused);
+        result.Reason.Should().Be(RegistrarRefusalReason.Other);
+        harness.Server.Requests.Should().BeEmpty();
+    }
+
+    /// <summary>
+    /// A change of the contact whose other roles differ from the registrant is refused without a request, because the
+    /// roles Name.am supports are unverified and only the registrant would be sent.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task SetContact_WithRoleContactsThatDiffer_IsRefusedAndSendsNothing()
+    {
+        var harness = HarnessWithDomain();
+        var context = ContactChange(NameAmSamples.Contact) with { RoleContacts = NameAmSamples.RoleContacts };
+
+        var result = await harness.Plugin.SetContactAsync(context, Ct);
+
+        result.Outcome.Should().Be(PanelOperationOutcome.Refused);
+        result.Reason.Should().Be(RegistrarRefusalReason.Other);
+        harness.Server.Requests.Should().BeEmpty();
+    }
+
+    /// <summary>
     /// The WHOIS answer names the organisation when there is one, otherwise the person, and carries the dates as UTC.
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>

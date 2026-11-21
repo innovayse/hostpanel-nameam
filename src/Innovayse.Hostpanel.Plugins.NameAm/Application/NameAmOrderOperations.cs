@@ -60,7 +60,9 @@ internal sealed class NameAmOrderOperations
     /// <summary>
     /// Registers a domain, or answers the one the account already holds. The WHOIS privacy choice is refused, not
     /// dropped: no cart field of Name.am that carries it is known, and a domain bought without the privacy the customer
-    /// paid for would expose the registrant. The automatic renewal choice is not refused: Name.am has no automatic
+    /// paid for would expose the registrant. Extended attributes and role contacts that differ from the registrant are
+    /// refused for the same reason (<see cref="NameAmUnsupportedInput"/>): a domain registered without what the
+    /// registry asked for is not what was ordered. The automatic renewal choice is not refused: Name.am has no automatic
     /// renewal, and the host renews the domain by itself with its own renewals, so the choice needs nothing from the
     /// registrar.
     /// </summary>
@@ -68,7 +70,8 @@ internal sealed class NameAmOrderOperations
     /// <param name="ct">Cancellation token.</param>
     /// <returns>
     /// The order, already applied for a domain the account holds, or a refusal; the reason is
-    /// <see cref="RegistrarRefusalReason.Other"/> when WHOIS privacy is asked for.
+    /// <see cref="RegistrarRefusalReason.Other"/> when WHOIS privacy, an extended attribute or a role contact is asked
+    /// for.
     /// </returns>
     public async Task<ValueResult<RegistrarOrder, RegistrarRefusalReason>> RegisterAsync(
         RegistrarRegisterContext context,
@@ -83,6 +86,12 @@ internal sealed class NameAmOrderOperations
         if (context.WhoisPrivacy)
         {
             _logger.LogWarning("A registration asks for WHOIS privacy; nothing was ordered.");
+            return ValueResult<RegistrarOrder, RegistrarRefusalReason>.Refused(RegistrarRefusalReason.Other);
+        }
+
+        if (NameAmUnsupportedInput.IsAsked(context.Contact, context.RoleContacts, context.ExtendedAttributes))
+        {
+            _logger.LogWarning("A registration carries extended attributes or role contacts; nothing was ordered.");
             return ValueResult<RegistrarOrder, RegistrarRefusalReason>.Refused(RegistrarRefusalReason.Other);
         }
 
@@ -118,14 +127,15 @@ internal sealed class NameAmOrderOperations
 
     /// <summary>
     /// Starts an incoming transfer, or answers the one the account already holds. The WHOIS privacy choice is refused,
-    /// not dropped, for the reason given at <see cref="RegisterAsync"/>. A transfer context carries no automatic
-    /// renewal choice.
+    /// not dropped, and so are extended attributes, for the reason given at <see cref="RegisterAsync"/>. A transfer
+    /// context carries no automatic renewal choice.
     /// </summary>
     /// <param name="context">The account, the name, the authorization code, the choice and the contact.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>
     /// The order, already applied for a domain the account holds, or a refusal; the reason is
-    /// <see cref="RegistrarRefusalReason.Other"/> when WHOIS privacy is asked for.
+    /// <see cref="RegistrarRefusalReason.Other"/> when WHOIS privacy, an extended attribute or a role contact is asked
+    /// for.
     /// </returns>
     public async Task<ValueResult<RegistrarOrder, RegistrarRefusalReason>> TransferAsync(
         RegistrarTransferContext context,
@@ -145,6 +155,12 @@ internal sealed class NameAmOrderOperations
         if (context.WhoisPrivacy)
         {
             _logger.LogWarning("A transfer asks for WHOIS privacy; nothing was ordered.");
+            return ValueResult<RegistrarOrder, RegistrarRefusalReason>.Refused(RegistrarRefusalReason.Other);
+        }
+
+        if (NameAmUnsupportedInput.IsAsked(context.Contact, context.RoleContacts, context.ExtendedAttributes))
+        {
+            _logger.LogWarning("A transfer carries extended attributes or role contacts; nothing was ordered.");
             return ValueResult<RegistrarOrder, RegistrarRefusalReason>.Refused(RegistrarRefusalReason.Other);
         }
 
