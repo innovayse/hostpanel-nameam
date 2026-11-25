@@ -4,7 +4,7 @@
 #
 # Usage: scripts/package.sh <output-dir>
 #
-# The folder holds exactly seven things: the plugin assembly, plugin.json, CHANGELOG.md, assets/icon.svg (the icon
+# The folder holds exactly seven things: the plugin assembly, plugin.json, CHANGELOG.md, assets/icon.png (the icon
 # plugin.json names), the licence, the NOTICE and screenshots/ (the images the marketplace shows, read from the
 # package). Never copy the build output wholesale. That folder also holds Hostpanel.Sdk.dll and the
 # Microsoft.Extensions.* assemblies; the host refuses a package that carries an assembly it already provides
@@ -40,7 +40,7 @@ cp -- "$build/Innovayse.Hostpanel.Plugins.NameAm.dll" "$out/"
 cp -- plugin.json "$out/"
 cp -- CHANGELOG.md "$out/"
 mkdir -p -- "$out/assets"
-cp -- assets/icon.svg "$out/assets/"
+cp -- assets/icon.png "$out/assets/"
 cp -- LICENSE "$out/"
 cp -- NOTICE "$out/"
 mkdir -p -- "$out/screenshots"
