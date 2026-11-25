@@ -30,7 +30,7 @@ internal static class NameAmConnectionFactory
             return null;
         }
 
-        var usesApiKey = secret.StartsWith(NameAmConnection.ApiKeyPrefix, StringComparison.Ordinal);
+        var usesApiKey = NameAmConnection.IsApiKey(secret);
         var account = usesApiKey ? string.Empty : (email?.Trim() ?? string.Empty);
         if (!usesApiKey && account.Length == 0)
         {

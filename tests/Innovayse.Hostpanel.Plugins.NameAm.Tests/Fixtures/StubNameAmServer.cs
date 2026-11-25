@@ -56,6 +56,12 @@ public sealed class StubNameAmServer : HttpMessageHandler
     /// </summary>
     public bool CheckAnswersAMap { get; set; }
 
+    /// <summary>
+    /// Gets or sets a value indicating whether a domain that is still pending refuses every change with 404, as a
+    /// domain that is not in the account yet does, until it is made active.
+    /// </summary>
+    public bool PendingDomainsRefuseChanges { get; set; }
+
     /// <summary>Gets or sets the body of the product list.</summary>
     public string ProductsJson { get; set; } = "[]";
 
@@ -349,11 +355,18 @@ public sealed class StubNameAmServer : HttpMessageHandler
     /// <summary>Applies a change of a domain.</summary>
     /// <param name="name">The domain name.</param>
     /// <param name="body">The body.</param>
-    /// <returns>The domain, or 404.</returns>
+    /// <returns>
+    /// The domain, or 404 when it is not held, or when it is pending and pending domains refuse changes.
+    /// </returns>
     private HttpResponseMessage Update(string name, string body)
     {
         var domain = Find(name);
         if (domain is null)
+        {
+            return Json(HttpStatusCode.NotFound, new JsonObject { ["message"] = "Not found" });
+        }
+
+        if (PendingDomainsRefuseChanges && domain.Status == "pending")
         {
             return Json(HttpStatusCode.NotFound, new JsonObject { ["message"] = "Not found" });
         }

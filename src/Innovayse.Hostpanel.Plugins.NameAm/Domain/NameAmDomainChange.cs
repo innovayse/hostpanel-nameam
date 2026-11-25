@@ -4,8 +4,8 @@ namespace Innovayse.Hostpanel.Plugins.NameAm.Domain;
 
 /// <summary>
 /// One change of a domain. Name.am takes each change as one call, so one thing is set and the others are
-/// <see langword="null"/>; the factories build the valid shapes. The exceptions are the two switches that a purchase
-/// asks for together, and the contact, which comes with the contacts of its other roles.
+/// <see langword="null"/>; the factories build the valid shapes. The one exception is the contact, which comes with the
+/// contacts of its other roles.
 /// </summary>
 /// <param name="WhoisPrivacy">Switches WHOIS privacy on or off.</param>
 /// <param name="TransferLock">Locks or unlocks the domain against transfer.</param>
@@ -50,27 +50,6 @@ public sealed record NameAmDomainChange(
     public static NameAmDomainChange ForAutoRenew(bool enabled)
     {
         return new NameAmDomainChange(null, null, enabled, null, null, null, null, null);
-    }
-
-    /// <summary>
-    /// Builds the change that applies what a registration asked for once Name.am has accepted it: the cart has no
-    /// field for either switch, so the ones that are asked for are turned on in one call. A switch that is not asked
-    /// for is left out, so it stays as Name.am has it.
-    /// </summary>
-    /// <param name="whoisPrivacy">Whether WHOIS privacy is asked for.</param>
-    /// <param name="autoRenew">Whether the automatic renewal is asked for.</param>
-    /// <returns>The change.</returns>
-    public static NameAmDomainChange ForPurchaseSettings(bool whoisPrivacy, bool autoRenew)
-    {
-        return new NameAmDomainChange(
-            whoisPrivacy ? true : null,
-            null,
-            autoRenew ? true : null,
-            null,
-            null,
-            null,
-            null,
-            null);
     }
 
     /// <summary>Builds the change of the nameservers.</summary>

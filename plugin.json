@@ -55,7 +55,12 @@
       "setting.password": "API key or account password",
       "setting.password.help": "An API key from Settings, API Keys in your Name.am account (it starts with nk_live_), or the password of the reseller account. An API key is preferred: it needs no e-mail and no sign in. It is stored encrypted.",
       "setting.apiUrl": "API address",
-      "setting.apiUrl.help": "Leave empty for the public API (https://api.name.am). Only https addresses are accepted."
+      "setting.apiUrl.help": "Leave empty for the public API (https://api.name.am). Only https addresses are accepted.",
+      "status.connectedWithApiKey": "Connected to Name.am with the API key.",
+      "status.connectedWithPassword": "Connected to Name.am with the account e-mail and password.",
+      "status.notConfigured": "The API key, or the account e-mail and password, are not saved, or the saved address is not an https address.",
+      "status.accessDenied": "Name.am refused the credential. Check the API key, or the e-mail and the password of the account.",
+      "status.unreachable": "Name.am could not be reached or gave an answer the plugin cannot read."
     },
     "ru": {
       "setting.email": "E-mail аккаунта",
@@ -63,7 +68,12 @@
       "setting.password": "API-ключ или пароль аккаунта",
       "setting.password.help": "API-ключ из раздела Settings, API Keys вашего аккаунта Name.am (он начинается с nk_live_) или пароль реселлерского аккаунта. Лучше использовать API-ключ: ему не нужны e-mail и вход. Хранится в зашифрованном виде.",
       "setting.apiUrl": "Адрес API",
-      "setting.apiUrl.help": "Пусто означает публичное API (https://api.name.am). Допустимы только адреса https."
+      "setting.apiUrl.help": "Пусто означает публичное API (https://api.name.am). Допустимы только адреса https.",
+      "status.connectedWithApiKey": "Подключено к Name.am по API-ключу.",
+      "status.connectedWithPassword": "Подключено к Name.am по e-mail и паролю аккаунта.",
+      "status.notConfigured": "API-ключ или e-mail и пароль аккаунта не сохранены, либо сохранённый адрес не https.",
+      "status.accessDenied": "Name.am отклонил учётные данные. Проверьте API-ключ либо e-mail и пароль аккаунта.",
+      "status.unreachable": "Name.am недоступен или дал ответ, который плагин не может прочитать."
     },
     "hy": {
       "setting.email": "Հաշվի էլ. փոստ",
@@ -71,7 +81,12 @@
       "setting.password": "API բանալի կամ հաշվի գաղտնաբառ",
       "setting.password.help": "API բանալի Ձեր Name.am հաշվի Settings, API Keys բաժնից (սկսվում է nk_live_-ով) կամ ռեսելերի հաշվի գաղտնաբառը։ Նախընտրելի է API բանալին. նրան էլ. փոստ և մուտք պետք չեն։ Պահվում է գաղտնագրված։",
       "setting.apiUrl": "API-ի հասցե",
-      "setting.apiUrl.help": "Դատարկ՝ հանրային API (https://api.name.am)։ Ընդունվում են միայն https հասցեներ։"
+      "setting.apiUrl.help": "Դատարկ՝ հանրային API (https://api.name.am)։ Ընդունվում են միայն https հասցեներ։",
+      "status.connectedWithApiKey": "Name.am-ին միացումը կատարվել է API բանալիով։",
+      "status.connectedWithPassword": "Name.am-ին միացումը կատարվել է հաշվի էլ. փոստով և գաղտնաբառով։",
+      "status.notConfigured": "API բանալին կամ հաշվի էլ. փոստը և գաղտնաբառը պահպանված չեն, կամ պահպանված հասցեն https չէ։",
+      "status.accessDenied": "Name.am-ը մերժեց տվյալները։ Ստուգեք API բանալին կամ հաշվի էլ. փոստը և գաղտնաբառը։",
+      "status.unreachable": "Name.am-ին հնարավոր չէ միանալ, կամ նրա պատասխանը plugin-ը չի կարող կարդալ։"
     }
   }
 }

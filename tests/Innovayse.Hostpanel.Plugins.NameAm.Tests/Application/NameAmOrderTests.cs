@@ -686,12 +686,13 @@ public sealed class NameAmOrderTests
     }
 
     /// <summary>
-    /// A registration that asks for automatic renewal buys the domain and then turns the renewal on, together with the
-    /// privacy when that is asked for too, in one change.
+    /// A registration that asks for automatic renewal does not switch on the renewal of Name.am: the host raises the
+    /// renewal invoice itself and renews through the plugin once it is paid, so a renewal by Name.am as well would
+    /// charge twice. Only the privacy is turned on, and the renewal stays as Name.am has it.
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
-    public async Task Register_WithAutoRenewAndPrivacy_TurnsBothOnInOneChange()
+    public async Task Register_WithAutoRenewAndPrivacy_TurnsOnOnlyThePrivacy()
     {
         var harness = new NameAmHarness();
         var context = NameAmSamples.Register() with { AutoRenew = true, WhoisPrivacy = true };
@@ -700,8 +701,23 @@ public sealed class NameAmOrderTests
 
         result.Outcome.Should().Be(PanelOperationOutcome.Succeeded);
         var change = harness.Server.Requests.Single(request => request.Method == "PUT");
-        change.Body.Should().Be("""{"whoIsPrivacyStatus":true,"autoRenew":true}""");
-        harness.Server.Find(NameAmSamples.DomainName).Present().AutoRenew.Should().BeTrue();
+        change.Body.Should().Be("""{"whoIsPrivacyStatus":true}""");
+        harness.Server.Find(NameAmSamples.DomainName).Present().AutoRenew.Should().BeFalse();
+    }
+
+    /// <summary>A registration that asks for automatic renewal alone sends no change at all.</summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task Register_WithAutoRenewOnly_SendsNoChange()
+    {
+        var harness = new NameAmHarness();
+        var context = NameAmSamples.Register() with { AutoRenew = true };
+
+        var result = await harness.Plugin.RegisterAsync(context, CancellationToken.None);
+
+        result.Outcome.Should().Be(PanelOperationOutcome.Succeeded);
+        harness.Server.Requests.Should().NotContain(request => request.Method == "PUT");
+        harness.Server.Find(NameAmSamples.DomainName).Present().AutoRenew.Should().BeFalse();
     }
 
     /// <summary>A registration that asks for neither switch sends no change after the purchase.</summary>
@@ -718,45 +734,51 @@ public sealed class NameAmOrderTests
     }
 
     /// <summary>
-    /// When Name.am does not take the switches that came with a purchase, the order is refused although the domain is
-    /// bought, so the privacy the customer paid for is never reported as on. The repeat of the order finds the domain,
-    /// buys nothing and sets the switches again.
+    /// While the new domain is still pending Name.am refuses the change that sets the privacy. The domain is bought, but
+    /// the host creates no row for a refusal, so the call throws instead: the host repeats it, and once the domain
+    /// takes changes the repeat finds it, buys nothing and sets the privacy.
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
-    public async Task Register_WhenTheSwitchesAreNotTaken_IsRefused_AndTheRepeatBuysNothingAndSetsThem()
+    public async Task Register_WhenThePendingDomainRefusesTheSwitches_Throws_AndTheRepeatBuysNothingAndSetsThem()
+    {
+        var harness = new NameAmHarness();
+        harness.Server.PendingDomainsRefuseChanges = true;
+        var context = NameAmSamples.Register() with { WhoisPrivacy = true };
+
+        var first = () => harness.Plugin.RegisterAsync(context, CancellationToken.None);
+
+        var thrown = await first.Should().ThrowExactlyAsync<NameAmUnexpectedReplyException>();
+        thrown.Which.Kind.Should().Be(NameAmUnexpectedKind.SettingsNotApplied);
+        harness.Server.Purchases.Should().ContainSingle();
+        harness.Server.Find(NameAmSamples.DomainName).Present().WhoisPrivacy.Should().BeFalse();
+
+        harness.Server.PendingDomainsRefuseChanges = false;
+        var repeat = await harness.Plugin.RegisterAsync(context, CancellationToken.None);
+
+        repeat.Outcome.Should().Be(PanelOperationOutcome.AlreadyApplied);
+        repeat.Value.Present().RequiresPolling.Should().BeTrue("the domain is still pending");
+        harness.Server.Purchases.Should().ContainSingle("the repeat found the domain and bought nothing");
+        harness.Server.Find(NameAmSamples.DomainName).Present().WhoisPrivacy.Should().BeTrue();
+    }
+
+    /// <summary>
+    /// A refusal of the change for another reason, here a rejected body, also throws: the domain is bought either way,
+    /// so the order is never answered as refused.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task Register_WhenTheSwitchesAreDeclined_Throws()
     {
         var harness = new NameAmHarness();
         var context = NameAmSamples.Register() with { WhoisPrivacy = true };
         const string path = "/client/domains/example.am";
         harness.Server.Script(HttpMethod.Put, path, StubReply.Json(HttpStatusCode.UnprocessableEntity, "{}"));
 
-        var first = await harness.Plugin.RegisterAsync(context, CancellationToken.None);
-        harness.Server.Script(HttpMethod.Put, path, StubReply.Ok("{}"));
-        var repeat = await harness.Plugin.RegisterAsync(context, CancellationToken.None);
+        var act = () => harness.Plugin.RegisterAsync(context, CancellationToken.None);
 
-        first.Outcome.Should().Be(PanelOperationOutcome.Refused);
-        first.Reason.Should().Be(RegistrarRefusalReason.Other);
-        repeat.Outcome.Should().Be(PanelOperationOutcome.AlreadyApplied);
-        harness.Server.Purchases.Should().ContainSingle("the repeat found the domain and bought nothing");
-        harness.Server.Requests.Count(request => request.Method == "PUT").Should().Be(2);
-    }
-
-    /// <summary>
-    /// A registration that asks for the switches while the account does not list the domain yet is refused, never
-    /// reported as done.
-    /// </summary>
-    /// <returns>A task that completes when the test has run.</returns>
-    [Fact]
-    public async Task Register_WhenTheDomainIsNotListedForTheSwitches_IsRefused()
-    {
-        var harness = new NameAmHarness();
-        var context = NameAmSamples.Register() with { WhoisPrivacy = true };
-        harness.Server.Script(HttpMethod.Put, "/client/domains/example.am", StubReply.Json(HttpStatusCode.NotFound, "{}"));
-
-        var result = await harness.Plugin.RegisterAsync(context, CancellationToken.None);
-
-        result.Outcome.Should().Be(PanelOperationOutcome.Refused);
+        var thrown = await act.Should().ThrowExactlyAsync<NameAmUnexpectedReplyException>();
+        thrown.Which.Kind.Should().Be(NameAmUnexpectedKind.SettingsNotApplied);
         harness.Server.Purchases.Should().ContainSingle();
     }
 

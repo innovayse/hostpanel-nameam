@@ -41,4 +41,10 @@ public enum NameAmUnexpectedKind
     /// cannot be tried beforehand. The operation answers access denied; the exception never leaves the plugin.
     /// </summary>
     AccessRefused = 11,
+
+    /// <summary>
+    /// A domain was bought or is held, but Name.am did not take the switches the order asked for, so the order is not
+    /// known to be complete and the host repeats it.
+    /// </summary>
+    SettingsNotApplied = 12,
 }

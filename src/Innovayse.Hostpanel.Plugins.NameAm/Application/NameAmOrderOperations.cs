@@ -14,10 +14,11 @@ namespace Innovayse.Hostpanel.Plugins.NameAm.Application;
 /// answer, so each one first asks Name.am whether the account already holds the domain and never buys twice.
 /// </summary>
 /// <remarks>
-/// The cart of Name.am has no field for WHOIS privacy or for the automatic renewal, so a registration that asks for
-/// either buys the domain first and then sets the switches on it. When that change is not accepted the order is refused
-/// even though the domain is bought, and the host repeats it: the repeat finds the domain, buys nothing and sets the
-/// switches again.
+/// The cart of Name.am has no field for WHOIS privacy, so a registration that asks for it buys the domain first and
+/// then sets the switch on it. When that change is not accepted the operation throws, because the domain is bought but
+/// the host creates no row for a refusal: the host repeats the call, which finds the domain, buys nothing and sets the
+/// switch again. The automatic renewal of Name.am is never switched on by a registration, because the host renews its
+/// domains itself (see <see cref="RegisterAsync"/>).
 /// </remarks>
 internal sealed class NameAmOrderOperations
 {
@@ -67,19 +68,25 @@ internal sealed class NameAmOrderOperations
 
     /// <summary>
     /// Registers a domain, or answers the one the account already holds. The contacts of the administrative, technical
-    /// and billing roles are sent as the host gives them. WHOIS privacy and the automatic renewal are turned on after
-    /// the purchase when they are asked for, because the cart has no field for them. Extended attributes are refused,
-    /// not dropped, because no field of Name.am that carries them is documented
-    /// (<see cref="NameAmUnsupportedInput"/>): a domain registered without what the registry asked for is not what was
-    /// ordered.
+    /// and billing roles are sent as the host gives them. WHOIS privacy is turned on after the purchase when it is asked
+    /// for, because the cart has no field for it. The automatic renewal of Name.am is not switched on here: the host
+    /// raises the renewal invoice of a domain with automatic renewal and renews it through <see cref="RenewAsync"/>
+    /// once it is paid, so a renewal by Name.am as well would charge the account twice. Only an explicit
+    /// <c>SetAutoRenewAsync</c> call changes that switch. Extended attributes are refused, not dropped, because no field
+    /// of Name.am that carries them is documented (<see cref="NameAmUnsupportedInput"/>): a domain registered without
+    /// what the registry asked for is not what was ordered.
     /// </summary>
     /// <param name="context">The account, the name, the term, the choices, the nameservers and the contacts.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>
     /// The order, already applied for a domain the account holds, or a refusal; the reason is
-    /// <see cref="RegistrarRefusalReason.Other"/> when an extended attribute is asked for or the switches could not be
-    /// set, and <see cref="RegistrarRefusalReason.ContactInvalid"/> when a contact is incomplete.
+    /// <see cref="RegistrarRefusalReason.Other"/> when an extended attribute is asked for, and
+    /// <see cref="RegistrarRefusalReason.ContactInvalid"/> when a contact is incomplete.
     /// </returns>
+    /// <exception cref="NameAmUnexpectedReplyException">
+    /// The domain is bought or held but Name.am did not take the WHOIS privacy switch, so the order is not known to be
+    /// complete; the host repeats the call.
+    /// </exception>
     public async Task<ValueResult<RegistrarOrder, RegistrarRefusalReason>> RegisterAsync(
         RegistrarRegisterContext context,
         CancellationToken ct)
@@ -117,13 +124,11 @@ internal sealed class NameAmOrderOperations
             context.RoleContacts,
             null,
             nameservers);
-        var settings = context.WhoisPrivacy || context.AutoRenew
-            ? NameAmDomainChange.ForPurchaseSettings(context.WhoisPrivacy, context.AutoRenew)
-            : null;
+        var settings = context.WhoisPrivacy ? NameAmDomainChange.ForWhoisPrivacy(true) : null;
 
         return await _runner.RunAsync(
             context.Connection,
-            session => PlaceAsync(session, purchase, true, RegistrarRefusalReason.DomainUnavailable, settings, ct),
+            session => PlaceAsync(session, purchase, RegistrarRefusalReason.DomainUnavailable, settings, ct),
             ValueResult<RegistrarOrder, RegistrarRefusalReason>.Refused,
             ct);
     }
@@ -189,7 +194,7 @@ internal sealed class NameAmOrderOperations
         // A transfer takes days at the registrars, so the host always polls for it.
         return await _runner.RunAsync(
             context.Connection,
-            session => PlaceAsync(session, purchase, true, RegistrarRefusalReason.TransferNotAllowed, null, ct),
+            session => PlaceAsync(session, purchase, RegistrarRefusalReason.TransferNotAllowed, null, ct),
             ValueResult<RegistrarOrder, RegistrarRefusalReason>.Refused,
             ct);
     }
@@ -342,11 +347,11 @@ internal sealed class NameAmOrderOperations
     /// <summary>
     /// Buys a registration or a transfer unless the account already holds the domain, then sets the switches that were
     /// asked for. A refusal can be an earlier attempt of the same order whose answer was lost, so after one the account
-    /// is read again before the order is refused.
+    /// is read again before the order is refused. The host polls until the domain is active for every order placed
+    /// here, because Name.am answers a purchase before the domain is live.
     /// </summary>
     /// <param name="session">The signed in session.</param>
     /// <param name="purchase">The item to buy.</param>
-    /// <param name="polls">Whether the host must poll until the domain is active.</param>
     /// <param name="unavailable">The reason for a name that cannot be bought.</param>
     /// <param name="settings">
     /// The switches to set on the domain once it is bought or found held, or <see langword="null"/> when none was
@@ -354,10 +359,12 @@ internal sealed class NameAmOrderOperations
     /// </param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The order or the refusal.</returns>
+    /// <exception cref="NameAmUnexpectedReplyException">
+    /// The switches were asked for and Name.am did not take them.
+    /// </exception>
     private async Task<ValueResult<RegistrarOrder, RegistrarRefusalReason>> PlaceAsync(
         INameAmSession session,
         NameAmPurchase purchase,
-        bool polls,
         RegistrarRefusalReason unavailable,
         NameAmDomainChange? settings,
         CancellationToken ct)
@@ -367,7 +374,7 @@ internal sealed class NameAmOrderOperations
         if (held is not null)
         {
             var heldOrder = ValueResult<RegistrarOrder, RegistrarRefusalReason>.AlreadyDone(
-                HeldOrder(name, held, polls));
+                HeldOrder(name, held));
             return await ApplySettingsAsync(session, purchase.Domain, settings, heldOrder, ct);
         }
 
@@ -375,7 +382,7 @@ internal sealed class NameAmOrderOperations
         if (outcome == NameAmWriteOutcome.Accepted)
         {
             // The answer carries no expiry; the check on the pending order reports it once the domain is live.
-            var order = new RegistrarOrder(name, null, polls);
+            var order = new RegistrarOrder(name, null, true);
             var placed = ValueResult<RegistrarOrder, RegistrarRefusalReason>.Done(order);
             return await ApplySettingsAsync(session, purchase.Domain, settings, placed, ct);
         }
@@ -389,7 +396,7 @@ internal sealed class NameAmOrderOperations
                 _logger.LogWarning(
                     "Name.am refused an order but the account already holds the domain; it counts as placed.");
                 var heldOrder = ValueResult<RegistrarOrder, RegistrarRefusalReason>.AlreadyDone(
-                    HeldOrder(name, held, polls));
+                    HeldOrder(name, held));
                 return await ApplySettingsAsync(session, purchase.Domain, settings, heldOrder, ct);
             }
         }
@@ -400,7 +407,10 @@ internal sealed class NameAmOrderOperations
 
     /// <summary>
     /// Sets the switches an order asked for on the domain it placed. Name.am takes them in the same change that every
-    /// other switch uses, so a repeat of the order ends in the same state.
+    /// other switch uses, so a repeat of the order ends in the same state. When Name.am does not take the change, for
+    /// example while a new domain is still pending, the call throws and does not refuse: the domain is bought, and the
+    /// host creates no row for a refusal, so the repeat that finds the domain and sets the switch is the only way the
+    /// order can end complete.
     /// </summary>
     /// <param name="session">The signed in session.</param>
     /// <param name="domain">The domain that was bought or is held.</param>
@@ -408,9 +418,12 @@ internal sealed class NameAmOrderOperations
     /// <param name="placed">The answer of the order when the switches are set, or when there are none.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>
-    /// <paramref name="placed"/>, or a refusal as <see cref="RegistrarRefusalReason.Other"/> when Name.am did not take
-    /// the change, so the order is not reported as done while the privacy the customer paid for is off.
+    /// <paramref name="placed"/> when the switches are set or none was asked for.
     /// </returns>
+    /// <exception cref="NameAmUnexpectedReplyException">
+    /// Name.am did not take the change, so the order is not reported as done while the privacy the customer paid for is
+    /// off.
+    /// </exception>
     private async Task<ValueResult<RegistrarOrder, RegistrarRefusalReason>> ApplySettingsAsync(
         INameAmSession session,
         NameAmDomainName domain,
@@ -429,18 +442,17 @@ internal sealed class NameAmOrderOperations
             return placed;
         }
 
-        _logger.LogWarning("Name.am took the order but not the switches that came with it; the order is refused.");
-        return ValueResult<RegistrarOrder, RegistrarRefusalReason>.Refused(RegistrarRefusalReason.Other);
+        _logger.LogWarning("Name.am took the order but not the switches that came with it; the host repeats the call.");
+        throw new NameAmUnexpectedReplyException(NameAmUnexpectedKind.SettingsNotApplied);
     }
 
     /// <summary>Builds the order for a domain the account already holds.</summary>
     /// <param name="name">The domain name.</param>
     /// <param name="held">The domain as the account lists it.</param>
-    /// <param name="polls">Whether the host polls for this kind of order.</param>
     /// <returns>The order; it still polls while the domain is not live.</returns>
-    private static RegistrarOrder HeldOrder(string name, NameAmDomain held, bool polls)
+    private static RegistrarOrder HeldOrder(string name, NameAmDomain held)
     {
-        return new RegistrarOrder(name, held.ExpiresAt, polls && !held.IsActive);
+        return new RegistrarOrder(name, held.ExpiresAt, !held.IsActive);
     }
 
     /// <summary>

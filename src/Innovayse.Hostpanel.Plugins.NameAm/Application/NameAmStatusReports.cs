@@ -2,37 +2,43 @@ using Hostpanel.Sdk.Plugins.Enums;
 using Hostpanel.Sdk.Plugins.Lifecycle;
 using Hostpanel.Sdk.Plugins.Provisioning;
 using Hostpanel.Sdk.Plugins.Registrar;
+using Innovayse.Hostpanel.Plugins.NameAm.Domain;
 
 namespace Innovayse.Hostpanel.Plugins.NameAm.Application;
 
 /// <summary>
 /// Turns the answer of the connection test into the report the admin sees on the Integrations page. A refusal of an
 /// operation can only be called access denied, a report has a sentence of its own, so the credential in use, a key or a
-/// password, is named. A detail never carries a credential, an account or a word Name.am wrote.
+/// password, is named. The detail of a report is a key of the manifest locales (<c>plugin.json</c>, in English,
+/// Russian and Armenian), not a sentence: the host resolves it in the language of the admin, as it does a setting
+/// label. A detail never carries a credential, an account or a word Name.am wrote.
 /// </summary>
 internal static class NameAmStatusReports
 {
-    /// <summary>Says Name.am accepted the API key.</summary>
-    public const string ConnectedWithApiKey = "Connected to Name.am with the API key.";
+    /// <summary>The locale key of the sentence that says Name.am accepted the API key.</summary>
+    public const string ConnectedWithApiKey = "status.connectedWithApiKey";
 
-    /// <summary>Says Name.am accepted the e-mail and the password of the account.</summary>
-    public const string ConnectedWithPassword = "Connected to Name.am with the account e-mail and password.";
+    /// <summary>
+    /// The locale key of the sentence that says Name.am accepted the e-mail and the password of the account.
+    /// </summary>
+    public const string ConnectedWithPassword = "status.connectedWithPassword";
 
-    /// <summary>Says the credential is missing or unusable, or the saved address is not an https address.</summary>
-    public const string NotConfigured =
-        "The API key, or the account e-mail and password, are not saved, or the saved address is not an https address.";
+    /// <summary>
+    /// The locale key of the sentence that says the credential is missing or unusable, or the saved address is not an
+    /// https address.
+    /// </summary>
+    public const string NotConfigured = "status.notConfigured";
 
-    /// <summary>Says Name.am refused the credential.</summary>
-    public const string AccessDenied =
-        "Name.am refused the credential. Check the API key, or the e-mail and the password of the account.";
+    /// <summary>The locale key of the sentence that says Name.am refused the credential.</summary>
+    public const string AccessDenied = "status.accessDenied";
 
-    /// <summary>Says Name.am gave no usable answer.</summary>
-    public const string Unreachable = "Name.am could not be reached or gave an answer the plugin cannot read.";
+    /// <summary>The locale key of the sentence that says Name.am gave no usable answer.</summary>
+    public const string Unreachable = "status.unreachable";
 
     /// <summary>Builds the report of a connection test.</summary>
     /// <param name="test">The answer of the connection test.</param>
     /// <param name="registrar">The account the test ran with.</param>
-    /// <returns>Healthy for an account that works, otherwise unavailable.</returns>
+    /// <returns>Healthy for an account that works, otherwise unavailable; the detail is a locale key.</returns>
     public static PluginStatusReport From(PanelConnectionTestResult test, RegistrarConnection registrar)
     {
         return test.Outcome switch
@@ -47,10 +53,9 @@ internal static class NameAmStatusReports
 
     /// <summary>Names the credential that was accepted.</summary>
     /// <param name="registrar">The account the test ran with.</param>
-    /// <returns>The sentence for an API key or for a password.</returns>
+    /// <returns>The locale key of the sentence for an API key or for a password.</returns>
     private static string Connected(RegistrarConnection registrar)
     {
-        var connection = NameAmConnectionFactory.Create(registrar.AccountName, registrar.ApiKey, registrar.ApiUrl);
-        return connection is { UsesApiKey: true } ? ConnectedWithApiKey : ConnectedWithPassword;
+        return NameAmConnection.IsApiKey(registrar.ApiKey) ? ConnectedWithApiKey : ConnectedWithPassword;
     }
 }

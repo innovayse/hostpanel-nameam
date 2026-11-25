@@ -93,10 +93,12 @@ internal static class NameAmDomainReader
     public static NameAmAvailability ReadAvailability(JsonElement root, string domainName)
     {
         var expected = NameAmDomainName.Normalize(domainName);
-        foreach (var item in AvailabilityEntries(root))
+        foreach (var (key, item) in AvailabilityEntries(root))
         {
             var available = NameAmJson.ReadBool(item, NameAmMembers.Available);
-            var name = NameAmJson.ReadString(item, NameAmMembers.Domain);
+
+            // An entry of the map form may leave out the name it states, because its key is the name asked about.
+            var name = NameAmJson.ReadString(item, NameAmMembers.Domain) ?? key;
             if (available is not null && IsSameName(name, expected))
             {
                 return new NameAmAvailability(
@@ -115,14 +117,16 @@ internal static class NameAmDomainReader
     /// registrar's answer is known for certain.
     /// </summary>
     /// <param name="root">The root element of the answer.</param>
-    /// <returns>The entries.</returns>
+    /// <returns>
+    /// The entries, each with the key it is stored under in the map form and <see langword="null"/> in the list form.
+    /// </returns>
     /// <exception cref="NameAmUnexpectedReplyException">The answer is neither a list nor a map of entries.</exception>
-    private static IEnumerable<JsonElement> AvailabilityEntries(JsonElement root)
+    private static IEnumerable<(string? Key, JsonElement Item)> AvailabilityEntries(JsonElement root)
     {
         return root.ValueKind switch
         {
-            JsonValueKind.Array => root.EnumerateArray(),
-            JsonValueKind.Object => root.EnumerateObject().Select(member => member.Value),
+            JsonValueKind.Array => root.EnumerateArray().Select(item => ((string?)null, item)),
+            JsonValueKind.Object => root.EnumerateObject().Select(member => ((string?)member.Name, member.Value)),
             _ => throw new NameAmUnexpectedReplyException(NameAmUnexpectedKind.NotApi),
         };
     }

@@ -122,27 +122,6 @@ public sealed class NameAmWireTests
     }
 
     /// <summary>
-    /// The change that follows a purchase carries only the switches that were asked for, so a switch that was not asked
-    /// for is left as Name.am has it.
-    /// </summary>
-    /// <param name="whoisPrivacy">Whether privacy is asked for.</param>
-    /// <param name="autoRenew">Whether the renewal is asked for.</param>
-    /// <param name="expected">The body.</param>
-    [Theory]
-    [InlineData(true, false, """{"whoIsPrivacyStatus":true}""")]
-    [InlineData(false, true, """{"autoRenew":true}""")]
-    [InlineData(true, true, """{"whoIsPrivacyStatus":true,"autoRenew":true}""")]
-    public void Update_ForPurchaseSettings_WritesOnlyTheSwitchesAskedFor(
-        bool whoisPrivacy,
-        bool autoRenew,
-        string expected)
-    {
-        var change = NameAmDomainChange.ForPurchaseSettings(whoisPrivacy, autoRenew);
-
-        NameAmJson.Write(NameAmWireMapper.ToUpdate(change)).Should().Be(expected);
-    }
-
-    /// <summary>
     /// A contact change sends the registrant, the roles the host gives, and the registrant again for each role it gives
     /// none for.
     /// </summary>

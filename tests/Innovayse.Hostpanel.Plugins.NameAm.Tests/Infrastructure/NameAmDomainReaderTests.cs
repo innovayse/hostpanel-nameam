@@ -268,6 +268,24 @@ public sealed class NameAmDomainReaderTests
     }
 
     /// <summary>
+    /// An entry of the map form that states no <c>domain</c> member is still read for the name it is keyed by, so a
+    /// name the answer does answer for is not reported as not offered.
+    /// </summary>
+    [Fact]
+    public void ReadAvailability_InTheMapWithoutADomainMember_FallsBackToTheKey()
+    {
+        const string answer = """{"gold.xyz":{"available":true,"premium":true},"bad.xyz":{"available":false}}""";
+        using var document = JsonDocument.Parse(answer);
+
+        NameAmDomainReader.ReadAvailability(document.RootElement, "gold.xyz")
+            .Should().Be(new NameAmAvailability(true, true, true));
+        NameAmDomainReader.ReadAvailability(document.RootElement, "bad.xyz")
+            .Should().Be(new NameAmAvailability(false, false, true));
+        NameAmDomainReader.ReadAvailability(document.RootElement, "other.xyz")
+            .Should().Be(NameAmAvailability.NotOffered);
+    }
+
+    /// <summary>
     /// A flag the entry does not state reads as not premium and as valid, because Name.am states a fact only when it
     /// has one.
     /// </summary>

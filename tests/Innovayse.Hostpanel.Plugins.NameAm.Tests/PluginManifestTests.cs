@@ -36,6 +36,16 @@ public sealed partial class PluginManifestTests
     [GeneratedRegex(@"\A[a-zA-Z][a-zA-Z0-9]*(\.[a-zA-Z][a-zA-Z0-9]*)+\z")]
     private static partial Regex TextKeyPattern();
 
+    /// <summary>Reads the version of the SDK package that <c>Directory.Packages.props</c> pins.</summary>
+    /// <returns>The version without the brackets of an exact pin.</returns>
+    private static string PinnedSdkVersion()
+    {
+        var pin = PluginFiles.LoadXml("Directory.Packages.props")
+            .Descendants("PackageVersion")
+            .Single(element => (string?)element.Attribute("Include") == "Hostpanel.Sdk");
+        return ((string?)pin.Attribute("Version")).Present().Trim('[', ']');
+    }
+
     /// <summary>Reads the manifest that ships with the plugin.</summary>
     /// <returns>The parsed manifest.</returns>
     private static PluginManifest ReadManifest()
@@ -134,7 +144,30 @@ public sealed partial class PluginManifestTests
         var sdk = typeof(IRegistrarPlugin).Assembly.GetName().Version.Present();
 
         ReadManifest().SdkPackageVersion.Should().Be($"{sdk.Major}.{sdk.Minor}.{sdk.Build}");
-        ReadManifest().SdkPackageVersion.Should().Be("3.16.0");
+        ReadManifest().SdkPackageVersion.Should().Be(PinnedSdkVersion());
+    }
+
+    /// <summary>
+    /// The detail of every status report is a key that the manifest defines in English, Russian and Armenian, because
+    /// the host resolves it through the locales of the manifest and would show an undefined key as it stands.
+    /// </summary>
+    [Fact]
+    public void StatusDetails_AreKeysDefinedInEveryLanguage()
+    {
+        var locales = ReadManifest().Locales;
+        string[] details =
+        [
+            NameAmStatusReports.ConnectedWithApiKey,
+            NameAmStatusReports.ConnectedWithPassword,
+            NameAmStatusReports.NotConfigured,
+            NameAmStatusReports.AccessDenied,
+            NameAmStatusReports.Unreachable,
+        ];
+
+        foreach (var locale in RequiredLocales)
+        {
+            locales[locale].Keys.Should().Contain(details, $"{locale} must word every status detail");
+        }
     }
 
     /// <summary>
@@ -166,7 +199,7 @@ public sealed partial class PluginManifestTests
         manifest.Settings.Where(setting => setting.Required).Select(setting => setting.Key).Should().Equal("password");
         manifest.Settings.Select(setting => setting.Key).Should().NotContain("test_mode");
         manifest.Settings.Select(setting => setting.ConnectionRole).Should().NotContain(RegistrarConnectionRole.TestMode);
-        PluginFiles.ReadManifestText().Should().NotContainEquivalentOf("testmode").And.NotContain("test mode");
+        PluginFiles.ReadManifestText().Should().NotContainEquivalentOf("testmode").And.NotContainEquivalentOf("test mode");
     }
 
     /// <summary>

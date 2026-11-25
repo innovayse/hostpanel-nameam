@@ -29,7 +29,20 @@ public sealed record NameAmConnection(string Email, string Credential, string Ap
     /// Gets a value indicating whether the credential is an API key. A key is sent as the bearer of every request
     /// as it stands; a password is exchanged for a token first.
     /// </summary>
-    public bool UsesApiKey => Credential.StartsWith(ApiKeyPrefix, StringComparison.Ordinal);
+    public bool UsesApiKey => IsApiKey(Credential);
+
+    /// <summary>
+    /// Tells whether a saved credential is an API key. It is the one place the prefix is compared, so the connection and
+    /// the code that has no connection yet agree on what a key is.
+    /// </summary>
+    /// <param name="credential">The saved credential, or <see langword="null"/> when none is saved.</param>
+    /// <returns>
+    /// <see langword="true"/> when the credential, ignoring spaces around it, starts with <see cref="ApiKeyPrefix"/>.
+    /// </returns>
+    public static bool IsApiKey(string? credential)
+    {
+        return credential?.Trim().StartsWith(ApiKeyPrefix, StringComparison.Ordinal) == true;
+    }
 
     /// <summary>
     /// Prints the record without its account and credential, so the generated <c>ToString</c> never reveals them.
