@@ -4,7 +4,11 @@ All notable changes to this plugin are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the plugin follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.4.1]
+
+### Fixed
+
+- The plugin icon is the square Name.am favicon mark (`assets/icon.png`, 192 by 192) instead of the wide wordmark, which the host and the marketplace showed as a tiny strip. `PluginManifestTests` pins a square PNG.
 
 ## [1.4.0]
 

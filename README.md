@@ -111,7 +111,7 @@ and edits is listed in [docs/host-removal.md](docs/host-removal.md).
 
 ## Brand assets
 
-The Name.am name and logo belong to their owner and are used here only to identify the integration, unaltered. `assets/icon.svg` is `https://name.am/img/logo.svg` from name.am, with only the `role="img"` attribute and the title `Name.am` added. The cover and the screenshots in `screenshots/` show the same file on a white panel (the wordmark is dark), with their editable sources in `design/`. They are 1600 by 1000 pixels, and `PluginListingTests` pins that size.
+The Name.am name and logo belong to their owner and are used here only to identify the integration, unaltered. `assets/icon.png` is the square favicon mark of name.am, the 192 by 192 `https://name.am/favicon/android-icon-192x192.png` linked from the head of `https://name.am`, unaltered. The full wordmark is not the icon: it is wide and a square slot shrinks it to a few pixels. The cover and the screenshots in `screenshots/` show the official wordmark `https://name.am/img/logo.svg` on a white panel (the wordmark is dark), with their editable sources in `design/`. They are 1600 by 1000 pixels, and `PluginListingTests` pins that size.
 
 ## Security
 
@@ -136,7 +136,7 @@ Layout:
 src/Innovayse.Hostpanel.Plugins.NameAm/        the plugin project: Domain, Application, Infrastructure
 tests/Innovayse.Hostpanel.Plugins.NameAm.Tests/ tests that mirror the layers, plus the architecture test
 plugin.json                                    manifest version 2
-assets/icon.svg                                the plugin icon named by "icon" in plugin.json
+assets/icon.png                                the plugin icon named by "icon" in plugin.json
 screenshots/nameam-cover.webp                  the cover image the marketplace shows, shipped in the package
 design/                                        the editable SVG sources of the cover and the screenshots (not packaged)
 scripts/package.sh                             stages the folder that is signed and zipped
