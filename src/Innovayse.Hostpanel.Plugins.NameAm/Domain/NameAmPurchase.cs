@@ -10,7 +10,11 @@ namespace Innovayse.Hostpanel.Plugins.NameAm.Domain;
 /// <param name="Domain">The domain.</param>
 /// <param name="Years">The term in years, at least 1.</param>
 /// <param name="Contact">
-/// The contact for every role of a registration or transfer, or <see langword="null"/> for a renewal.
+/// The registrant contact of a registration or transfer, or <see langword="null"/> for a renewal.
+/// </param>
+/// <param name="Roles">
+/// The contacts of the administrative, technical and billing roles that differ from the registrant; a role without one
+/// takes the registrant. Not read for a renewal.
 /// </param>
 /// <param name="TransferCode">
 /// The authorization code of a transfer, or <see langword="null"/> for any other kind. Secret.
@@ -21,6 +25,7 @@ public sealed record NameAmPurchase(
     NameAmDomainName Domain,
     int Years,
     RegistrarContact? Contact,
+    RegistrarRoleContacts Roles,
     string? TransferCode,
     IReadOnlyList<string> Nameservers)
 {

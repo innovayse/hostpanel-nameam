@@ -23,6 +23,9 @@ public sealed class StubNameAmServer : HttpMessageHandler
     /// <summary>The access token the stand-in issues. Invented.</summary>
     public const string Token = "stub-token-7313";
 
+    /// <summary>The API key the stand-in accepts as the bearer of any request, with no sign in. Invented.</summary>
+    public const string ApiKey = "nk_live_stub-key-6027";
+
     /// <summary>The path of the domains below which a single domain lives.</summary>
     private const string DomainsPrefix = "/client/domains/";
 
@@ -40,6 +43,24 @@ public sealed class StubNameAmServer : HttpMessageHandler
 
     /// <summary>Gets or sets how many domains one page of the list holds.</summary>
     public int PageSize { get; set; } = 100;
+
+    /// <summary>Gets the names the availability check marks as premium.</summary>
+    public HashSet<string> PremiumNames { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Gets the names the availability check marks as not valid.</summary>
+    public HashSet<string> InvalidNames { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Gets or sets a value indicating whether the availability check answers a map keyed by the name, as the
+    /// documentation of Name.am shows, instead of a list.
+    /// </summary>
+    public bool CheckAnswersAMap { get; set; }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether a domain that is still pending refuses every change with 404, as a
+    /// domain that is not in the account yet does, until it is made active.
+    /// </summary>
+    public bool PendingDomainsRefuseChanges { get; set; }
 
     /// <summary>Gets or sets the body of the product list.</summary>
     public string ProductsJson { get; set; } = "[]";
@@ -151,9 +172,14 @@ public sealed class StubNameAmServer : HttpMessageHandler
             return Login(body);
         }
 
-        if (authorization != $"Bearer {Token}")
+        if (authorization != $"Bearer {Token}" && authorization != $"Bearer {ApiKey}")
         {
             return Json(HttpStatusCode.Unauthorized, new JsonObject { ["message"] = "Unauthorized" });
+        }
+
+        if (method == "GET" && path == "/client/user")
+        {
+            return Json(HttpStatusCode.OK, new JsonObject { ["email"] = Email });
         }
 
         if (method == "GET" && path == "/client/domains")
@@ -240,17 +266,26 @@ public sealed class StubNameAmServer : HttpMessageHandler
 
     /// <summary>Answers the availability check: a name is available when the account does not hold it.</summary>
     /// <param name="body">The body.</param>
-    /// <returns>The answers.</returns>
+    /// <returns>The answers, as a list or as a map keyed by the name.</returns>
     private HttpResponseMessage Check(string body)
     {
         var answers = new JsonArray();
+        var map = new JsonObject();
         foreach (var item in JsonNode.Parse(body).Present().AsArray())
         {
             var name = (string?)item.Present()["domain"] ?? string.Empty;
-            answers.Add(new JsonObject { ["domain"] = name, ["available"] = Find(name) is null });
+            JsonNode answer = new JsonObject
+            {
+                ["domain"] = name,
+                ["available"] = Find(name) is null,
+                ["premium"] = PremiumNames.Contains(name),
+                ["valid"] = !InvalidNames.Contains(name),
+            };
+            answers.Add(answer.DeepClone());
+            map[name] = answer;
         }
 
-        return Json(HttpStatusCode.OK, answers);
+        return CheckAnswersAMap ? Json(HttpStatusCode.OK, map) : Json(HttpStatusCode.OK, answers);
     }
 
     /// <summary>
@@ -290,6 +325,9 @@ public sealed class StubNameAmServer : HttpMessageHandler
         domain.Expiration = null;
         domain.TransferLock = false;
         domain.Contact = item["registrantContacts"]?.DeepClone().AsObject();
+        domain.AdministrativeContact = item["administrativeContacts"]?.DeepClone().AsObject();
+        domain.TechnicalContact = item["technicalContacts"]?.DeepClone().AsObject();
+        domain.BillingContact = item["billingContacts"]?.DeepClone().AsObject();
         domain.TransferCode = (string?)item["transferCode"];
         return Json(HttpStatusCode.OK, new JsonArray(item.DeepClone()));
     }
@@ -317,11 +355,18 @@ public sealed class StubNameAmServer : HttpMessageHandler
     /// <summary>Applies a change of a domain.</summary>
     /// <param name="name">The domain name.</param>
     /// <param name="body">The body.</param>
-    /// <returns>The domain, or 404.</returns>
+    /// <returns>
+    /// The domain, or 404 when it is not held, or when it is pending and pending domains refuse changes.
+    /// </returns>
     private HttpResponseMessage Update(string name, string body)
     {
         var domain = Find(name);
         if (domain is null)
+        {
+            return Json(HttpStatusCode.NotFound, new JsonObject { ["message"] = "Not found" });
+        }
+
+        if (PendingDomainsRefuseChanges && domain.Status == "pending")
         {
             return Json(HttpStatusCode.NotFound, new JsonObject { ["message"] = "Not found" });
         }
@@ -335,6 +380,16 @@ public sealed class StubNameAmServer : HttpMessageHandler
         if (change["transferLock"] is { } locked)
         {
             domain.TransferLock = (bool)locked;
+        }
+
+        if (change["autoRenew"] is { } autoRenew)
+        {
+            domain.AutoRenew = (bool)autoRenew;
+        }
+
+        if (change["dnsSec"] is JsonArray dnsSec)
+        {
+            domain.DnsSec = dnsSec.DeepClone().AsArray();
         }
 
         if (change["nameServers"] is JsonArray nameServers)
@@ -352,6 +407,21 @@ public sealed class StubNameAmServer : HttpMessageHandler
         if (change["registrantContacts"] is JsonObject contact)
         {
             domain.Contact = contact.DeepClone().AsObject();
+        }
+
+        if (change["administrativeContacts"] is JsonObject administrative)
+        {
+            domain.AdministrativeContact = administrative.DeepClone().AsObject();
+        }
+
+        if (change["technicalContacts"] is JsonObject technical)
+        {
+            domain.TechnicalContact = technical.DeepClone().AsObject();
+        }
+
+        if (change["billingContacts"] is JsonObject billing)
+        {
+            domain.BillingContact = billing.DeepClone().AsObject();
         }
 
         return Json(HttpStatusCode.OK, domain.ToListEntry());

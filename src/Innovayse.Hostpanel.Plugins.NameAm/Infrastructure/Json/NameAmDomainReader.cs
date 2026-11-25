@@ -85,29 +85,50 @@ internal static class NameAmDomainReader
     /// <param name="root">The root element of the answer.</param>
     /// <param name="domainName">The fully qualified domain name that was asked about.</param>
     /// <returns>
-    /// <see langword="true"/> when the answer says the name is available; <see langword="false"/> when it says it is
-    /// not or does not mention it.
+    /// What the answer says about the name; a name the answer does not mention is not available. The premium flag and
+    /// the validity flag are read only when the entry states them: a premium flag that is absent reads as not premium
+    /// and a validity flag that is absent as valid, because Name.am states a fact only when it has one.
     /// </returns>
-    /// <exception cref="NameAmUnexpectedReplyException">The answer is not a list.</exception>
-    public static bool ReadAvailability(JsonElement root, string domainName)
+    /// <exception cref="NameAmUnexpectedReplyException">The answer is neither a list nor a map of entries.</exception>
+    public static NameAmAvailability ReadAvailability(JsonElement root, string domainName)
     {
-        if (root.ValueKind != JsonValueKind.Array)
-        {
-            throw new NameAmUnexpectedReplyException(NameAmUnexpectedKind.NotApi);
-        }
-
         var expected = NameAmDomainName.Normalize(domainName);
-        foreach (var item in root.EnumerateArray())
+        foreach (var (key, item) in AvailabilityEntries(root))
         {
             var available = NameAmJson.ReadBool(item, NameAmMembers.Available);
-            var name = NameAmJson.ReadString(item, NameAmMembers.Domain);
+
+            // An entry of the map form may leave out the name it states, because its key is the name asked about.
+            var name = NameAmJson.ReadString(item, NameAmMembers.Domain) ?? key;
             if (available is not null && IsSameName(name, expected))
             {
-                return available.Value;
+                return new NameAmAvailability(
+                    available.Value,
+                    NameAmJson.ReadBool(item, NameAmMembers.Premium) ?? false,
+                    NameAmJson.ReadBool(item, NameAmMembers.Valid) ?? true);
             }
         }
 
-        return false;
+        return NameAmAvailability.NotOffered;
+    }
+
+    /// <summary>
+    /// Opens the entries of the availability answer. The documentation of Name.am shows a map keyed by the name asked
+    /// about, and the first versions of this plugin read a list of the same entries, so both are read until the
+    /// registrar's answer is known for certain.
+    /// </summary>
+    /// <param name="root">The root element of the answer.</param>
+    /// <returns>
+    /// The entries, each with the key it is stored under in the map form and <see langword="null"/> in the list form.
+    /// </returns>
+    /// <exception cref="NameAmUnexpectedReplyException">The answer is neither a list nor a map of entries.</exception>
+    private static IEnumerable<(string? Key, JsonElement Item)> AvailabilityEntries(JsonElement root)
+    {
+        return root.ValueKind switch
+        {
+            JsonValueKind.Array => root.EnumerateArray().Select(item => ((string?)null, item)),
+            JsonValueKind.Object => root.EnumerateObject().Select(member => ((string?)member.Name, member.Value)),
+            _ => throw new NameAmUnexpectedReplyException(NameAmUnexpectedKind.NotApi),
+        };
     }
 
     /// <summary>
@@ -166,13 +187,70 @@ internal static class NameAmDomainReader
     {
         var status = NameAmJson.ReadString(item, NameAmMembers.Status);
         var (zone, unreadable) = ReadZone(item);
+        var (dnsSec, unreadableDnssec) = ReadDnsSec(item);
         return new NameAmDomain(
             string.Equals(status, ActiveStatus, StringComparison.OrdinalIgnoreCase),
             NameAmDate.Parse(NameAmJson.ReadString(item, NameAmMembers.Registered)),
             NameAmDate.Parse(NameAmJson.ReadString(item, NameAmMembers.Expiration)),
             ReadContact(item),
             zone,
-            unreadable);
+            unreadable,
+            dnsSec,
+            unreadableDnssec);
+    }
+
+    /// <summary>
+    /// Reads the DNSSEC records of a domain. A domain that lists none, or lists <c>null</c>, has DNSSEC off; a list
+    /// that is not a list, or a record that lacks a number or the digest, is reported as unreadable instead of being
+    /// left out, because a record left out would read as DNSSEC being off.
+    /// </summary>
+    /// <param name="item">The domain entry.</param>
+    /// <returns>The records that could be read, and whether any record or the list itself could not.</returns>
+    private static (IReadOnlyList<RegistrarDsRecord> Records, bool Unreadable) ReadDnsSec(JsonElement item)
+    {
+        if (!item.TryGetProperty(NameAmMembers.DnsSec, out var records) || records.ValueKind == JsonValueKind.Null)
+        {
+            return (Array.Empty<RegistrarDsRecord>(), false);
+        }
+
+        if (records.ValueKind != JsonValueKind.Array)
+        {
+            return (Array.Empty<RegistrarDsRecord>(), true);
+        }
+
+        List<RegistrarDsRecord> readable = [];
+        var unreadable = false;
+        foreach (var element in records.EnumerateArray())
+        {
+            var record = ReadDsRecord(element);
+            if (record is null)
+            {
+                unreadable = true;
+            }
+            else
+            {
+                readable.Add(record);
+            }
+        }
+
+        return (readable, unreadable);
+    }
+
+    /// <summary>Reads one DNSSEC record: the key tag, the algorithm, the digest type and the digest.</summary>
+    /// <param name="element">The record.</param>
+    /// <returns>The record, or <see langword="null"/> when a member is absent or is not what it must be.</returns>
+    private static RegistrarDsRecord? ReadDsRecord(JsonElement element)
+    {
+        var digest = NameAmJson.ReadString(element, NameAmMembers.Digest);
+        if (string.IsNullOrWhiteSpace(digest)
+            || NameAmJson.ReadInt(element, NameAmMembers.Tag) is not { } tag
+            || NameAmJson.ReadInt(element, NameAmMembers.Algorithm) is not { } algorithm
+            || NameAmJson.ReadInt(element, NameAmMembers.DigestType) is not { } digestType)
+        {
+            return null;
+        }
+
+        return new RegistrarDsRecord(tag, algorithm, digestType, digest);
     }
 
     /// <summary>Reads an optional text, treating an empty one as absent, as the host does for an optional line.</summary>

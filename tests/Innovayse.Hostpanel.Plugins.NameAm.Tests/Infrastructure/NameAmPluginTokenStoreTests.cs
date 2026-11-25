@@ -19,14 +19,12 @@ public sealed class NameAmPluginTokenStoreTests
     /// <summary>Builds a connection with an invented account.</summary>
     /// <param name="email">The account e-mail.</param>
     /// <param name="apiUrl">The address of the API.</param>
-    /// <param name="testMode">Whether the connection asks for test mode.</param>
     /// <returns>The connection.</returns>
     private static NameAmConnection Connect(
         string email = "reseller@example.test",
-        string apiUrl = "https://api.name.am.test",
-        bool testMode = false)
+        string apiUrl = "https://api.name.am.test")
     {
-        return new NameAmConnection(email, "stub-password-9041", apiUrl, testMode);
+        return new NameAmConnection(email, "stub-password-9041", apiUrl);
     }
 
     /// <summary>Lists the keys the store wrote.</summary>
@@ -69,8 +67,7 @@ public sealed class NameAmPluginTokenStoreTests
     }
 
     /// <summary>
-    /// A token is never offered for another connection: another account, another address and the test mode each keep
-    /// their own.
+    /// A token is never offered for another connection: another account and another address each keep their own.
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
@@ -81,7 +78,6 @@ public sealed class NameAmPluginTokenStoreTests
 
         (await store.FindAsync(Connect("other@example.test"), CancellationToken.None)).Should().BeNull();
         (await store.FindAsync(Connect(apiUrl: "https://other.name.am.test"), CancellationToken.None)).Should().BeNull();
-        (await store.FindAsync(Connect(testMode: true), CancellationToken.None)).Should().BeNull();
     }
 
     /// <summary>

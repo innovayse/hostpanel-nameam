@@ -1,5 +1,6 @@
 using Hostpanel.Sdk.Base;
 using Hostpanel.Sdk.Plugins.Enums;
+using Hostpanel.Sdk.Plugins.Lifecycle;
 using Hostpanel.Sdk.Plugins.Provisioning;
 using Hostpanel.Sdk.Plugins.Registrar;
 using Hostpanel.Sdk.Plugins.Results;
@@ -14,21 +15,28 @@ namespace Innovayse.Hostpanel.Plugins.NameAm.Application;
 
 /// <summary>
 /// The Name.am domain registrar plugin: the entry point named in <c>plugin.json</c>. It implements the domain
-/// operations of <see cref="IRegistrarOperationsPlugin"/>, the WHOIS lookup of <see cref="IRegistrarWhoisPlugin"/> and
-/// the domain list of <see cref="IRegistrarDomainListPlugin"/>, and is the one place that composes the Infrastructure client, since the host builds the plugin from its
-/// configuration and its transport.
+/// operations of <see cref="IRegistrarOperationsPlugin"/>, the WHOIS lookup of <see cref="IRegistrarWhoisPlugin"/>, the
+/// domain list of <see cref="IRegistrarDomainListPlugin"/> and the DNSSEC records of
+/// <see cref="IRegistrarDnssecPlugin"/>, and reports its connection state through <see cref="IPluginStatus"/>. It is
+/// the one place that composes the Infrastructure client, since the host builds the plugin from its configuration and
+/// its transport.
 /// </summary>
 /// <remarks>
 /// The plugin keeps no state in memory. The account arrives with each call, and the access token of Name.am is kept in
 /// the plugin data store of the host, so an operation resumes on the token the last one obtained and signs in only when
-/// none is kept or Name.am rejects it. A refusal, a domain the account does not hold and an operation Name.am does not
-/// have are outcomes; the plugin throws only when it does not know what happened. Name.am has no e-mail forwarding and no switch for DNS
-/// management or automatic renewal, so the plugin does not implement <see cref="IRegistrarEmailForwardingPlugin"/> or
-/// <see cref="IRegistrarDnsManagementPlugin"/> and answers not supported for automatic renewal and for cancelling a
-/// transfer. A secret, a contact detail and the text of Name.am never reach a result, a log line or an exception
-/// message.
+/// none is kept or Name.am rejects it. An API key needs no token: it is the bearer of every request. A refusal, a domain
+/// the account does not hold and an operation Name.am does not have are outcomes; the plugin throws only when it does
+/// not know what happened. Name.am has no e-mail forwarding and no switch for DNS management, so the plugin does not
+/// implement <see cref="IRegistrarEmailForwardingPlugin"/> or <see cref="IRegistrarDnsManagementPlugin"/>, and it
+/// answers not supported for cancelling a transfer. A secret, a contact detail and the text of Name.am never reach a
+/// result, a log line or an exception message.
 /// </remarks>
-public sealed class NameAmRegistrarPlugin : RegistrarProviderBase, IRegistrarOperationsPlugin, IRegistrarWhoisPlugin, IRegistrarDomainListPlugin
+public sealed class NameAmRegistrarPlugin : RegistrarProviderBase,
+    IRegistrarOperationsPlugin,
+    IRegistrarWhoisPlugin,
+    IRegistrarDomainListPlugin,
+    IRegistrarDnssecPlugin,
+    IPluginStatus
 {
     /// <summary>The plugin id as declared in plugin.json.</summary>
     public const string PluginId = "nameam";
@@ -158,12 +166,11 @@ public sealed class NameAmRegistrarPlugin : RegistrarProviderBase, IRegistrarOpe
     }
 
     /// <inheritdoc/>
-    /// <remarks>Name.am renews on its own terms and has no call for the switch.</remarks>
     public Task<OperationResult<RegistrarRefusalReason>> SetAutoRenewAsync(
         RegistrarFlagContext context,
         CancellationToken ct)
     {
-        return Task.FromResult(OperationResult<RegistrarRefusalReason>.NotSupported());
+        return _domains.SetAutoRenewAsync(context, ct);
     }
 
     /// <inheritdoc/>
@@ -260,5 +267,38 @@ public sealed class NameAmRegistrarPlugin : RegistrarProviderBase, IRegistrarOpe
         CancellationToken ct)
     {
         return _domains.GetWhoisAsync(context, ct);
+    }
+
+    /// <inheritdoc/>
+    public Task<ValueResult<IReadOnlyList<RegistrarDsRecord>, RegistrarRefusalReason>> GetDnssecAsync(
+        RegistrarDomainContext context,
+        CancellationToken ct)
+    {
+        return _domains.GetDnssecAsync(context, ct);
+    }
+
+    /// <inheritdoc/>
+    public Task<OperationResult<RegistrarRefusalReason>> SetDnssecAsync(
+        RegistrarDnssecContext context,
+        CancellationToken ct)
+    {
+        return _domains.SetDnssecAsync(context, ct);
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    /// Reads the saved settings, because the status check has no connection to take them from, and runs the connection
+    /// test with them. The detail never carries the key, the password or a word Name.am wrote.
+    /// </remarks>
+    public async Task<PluginStatusReport> GetStatusAsync(CancellationToken ct)
+    {
+        var connection = new RegistrarConnection(
+            GetConfig(NameAmConfigKeys.Email),
+            GetConfig(NameAmConfigKeys.Credential),
+            GetConfig(NameAmConfigKeys.ApiUrl),
+            null,
+            false);
+        var test = await TestConnectionAsync(new RegistrarTestConnectionContext(connection), ct);
+        return NameAmStatusReports.From(test, connection);
     }
 }

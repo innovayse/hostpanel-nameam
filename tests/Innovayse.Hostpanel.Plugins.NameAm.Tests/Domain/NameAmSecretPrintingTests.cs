@@ -35,7 +35,14 @@ public sealed class NameAmSecretPrintingTests
     /// <returns>The purchase.</returns>
     private static NameAmPurchase Transfer()
     {
-        return new NameAmPurchase(NameAmPurchaseKind.Transfer, SampleDomain, 1, Contact, Code, []);
+        return new NameAmPurchase(
+            NameAmPurchaseKind.Transfer,
+            SampleDomain,
+            1,
+            Contact,
+            RegistrarRoleContacts.None,
+            Code,
+            []);
     }
 
     /// <summary>A purchase hides its authorization code and its contact.</summary>

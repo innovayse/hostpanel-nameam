@@ -26,4 +26,7 @@ internal enum NameAmOperation
 
     /// <summary>The read of the product list.</summary>
     ReadProducts = 7,
+
+    /// <summary>The read of the profile of the account, which proves that a credential is accepted.</summary>
+    ReadAccount = 8,
 }

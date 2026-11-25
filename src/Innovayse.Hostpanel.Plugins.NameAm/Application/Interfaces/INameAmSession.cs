@@ -14,12 +14,12 @@ public interface INameAmSession
     /// <param name="domain">The name.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>
-    /// <see langword="true"/> when Name.am says the name is available; <see langword="false"/> when it is taken or not
-    /// offered.
+    /// What Name.am says about the name: available or not, premium or not, valid or not. A name the answer does not
+    /// mention is not available.
     /// </returns>
     /// <exception cref="NameAmUnavailableException">Name.am gave no answer the plugin can use.</exception>
     /// <exception cref="NameAmUnexpectedReplyException">The answer is not the API or proves nothing.</exception>
-    Task<bool> CheckAvailabilityAsync(NameAmDomainName domain, CancellationToken ct);
+    Task<NameAmAvailability> CheckAvailabilityAsync(NameAmDomainName domain, CancellationToken ct);
 
     /// <summary>
     /// Looks a domain up in the list of the account, following the pages of the list until it is found or the last page

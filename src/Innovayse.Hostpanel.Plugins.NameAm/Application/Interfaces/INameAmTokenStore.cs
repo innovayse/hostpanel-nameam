@@ -4,7 +4,7 @@ namespace Innovayse.Hostpanel.Plugins.NameAm.Application.Interfaces;
 
 /// <summary>
 /// Where the access token of a Name.am connection is kept between operations, so an operation reuses the token the
-/// last one obtained instead of signing in again. A token belongs to one connection (address, account and test mode)
+/// last one obtained instead of signing in again. A token belongs to one connection (address and account)
 /// and is never offered for another.
 /// </summary>
 public interface INameAmTokenStore

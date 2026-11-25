@@ -9,9 +9,10 @@ using ActionResult = Hostpanel.Sdk.Plugins.Results.OperationResult<Hostpanel.Sdk
 namespace Innovayse.Hostpanel.Plugins.NameAm.Application;
 
 /// <summary>
-/// The operations on a domain the account holds: the nameservers, the WHOIS privacy and transfer lock switches, the
-/// authorization code, the contact, the WHOIS lookup and the list of the domains. Name.am changes a domain with one call that sets the wanted
-/// state, so a repeat of a change ends in the same state and is answered as a success.
+/// The operations on a domain the account holds: the nameservers, the WHOIS privacy, automatic renewal and transfer
+/// lock switches, the authorization code, the contacts, the DNSSEC records, the WHOIS lookup and the list of the
+/// domains. Name.am changes a domain with one call that sets the wanted state, so a repeat of a change ends in the same
+/// state and is answered as a success.
 /// </summary>
 internal sealed class NameAmDomainOperations
 {
@@ -62,6 +63,16 @@ internal sealed class NameAmDomainOperations
     public async Task<ActionResult> SetWhoisPrivacyAsync(RegistrarFlagContext context, CancellationToken ct)
     {
         var change = NameAmDomainChange.ForWhoisPrivacy(context.Enabled);
+        return await ChangeAsync(context.Connection, context.Domain.Name, change, RegistrarRefusalReason.Other, ct);
+    }
+
+    /// <summary>Switches the automatic renewal of a domain.</summary>
+    /// <param name="context">The account, the domain and the wanted state.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>Done, not found, or a refusal.</returns>
+    public async Task<ActionResult> SetAutoRenewAsync(RegistrarFlagContext context, CancellationToken ct)
+    {
+        var change = NameAmDomainChange.ForAutoRenew(context.Enabled);
         return await ChangeAsync(context.Connection, context.Domain.Name, change, RegistrarRefusalReason.Other, ct);
     }
 
@@ -149,33 +160,81 @@ internal sealed class NameAmDomainOperations
             ct);
     }
 
-    /// <summary>Replaces the contact of every role of a domain.</summary>
-    /// <param name="context">The account, the domain and the contact.</param>
+    /// <summary>
+    /// Replaces the contacts of a domain: the registrant, and the administrative, technical and billing contacts the
+    /// host gives, each role without one taking the registrant.
+    /// </summary>
+    /// <param name="context">The account, the domain and the contacts.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>
-    /// Done, not found, or a refusal; an incomplete contact, an extended attribute or a contact of another role that
-    /// differs from the registrant is refused without a request (see <see cref="NameAmUnsupportedInput"/>).
+    /// Done, not found, or a refusal; an incomplete contact or an extended attribute is refused without a request (see
+    /// <see cref="NameAmUnsupportedInput"/>).
     /// </returns>
     public async Task<ActionResult> SetContactAsync(RegistrarContactContext context, CancellationToken ct)
     {
-        if (NameAmUnsupportedInput.IsAsked(context.Contact, context.RoleContacts, context.ExtendedAttributes))
+        if (NameAmUnsupportedInput.AsksForExtendedAttributes(context.ExtendedAttributes))
         {
             return ActionResult.Refused(RegistrarRefusalReason.Other);
         }
 
         var contact = context.Contact;
-        if (!contact.IsCompleteForPurchase())
+        if (!contact.IsCompleteForPurchase() || !context.RoleContacts.AreCompleteForPurchase())
         {
             return ActionResult.Refused(RegistrarRefusalReason.ContactInvalid);
         }
 
-        var change = NameAmDomainChange.ForContact(contact);
+        var change = NameAmDomainChange.ForContact(contact, context.RoleContacts);
         return await ChangeAsync(
             context.Connection,
             context.Domain.Name,
             change,
             RegistrarRefusalReason.ContactInvalid,
             ct);
+    }
+
+    /// <summary>Reads the DNSSEC records of a domain.</summary>
+    /// <param name="context">The account and the domain.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The records, empty when DNSSEC is off, or not found when the account does not hold the domain.</returns>
+    /// <exception cref="NameAmUnexpectedReplyException">
+    /// The domain lists a DNSSEC record the plugin cannot read: the set is never reported in part, because a record left
+    /// out would read as DNSSEC being off.
+    /// </exception>
+    public async Task<ValueResult<IReadOnlyList<RegistrarDsRecord>, RegistrarRefusalReason>> GetDnssecAsync(
+        RegistrarDomainContext context,
+        CancellationToken ct)
+    {
+        return await _runner.RunOnDomainAsync(
+            context.Connection,
+            context.Domain.Name,
+            async (session, name) =>
+            {
+                var domain = await session.FindDomainAsync(name, ct);
+                if (domain is null)
+                {
+                    return ValueResult<IReadOnlyList<RegistrarDsRecord>, RegistrarRefusalReason>.NotFound();
+                }
+
+                if (domain.HasUnreadableDnssec)
+                {
+                    throw new NameAmUnexpectedReplyException(NameAmUnexpectedKind.UnreadableDnssec);
+                }
+
+                return ValueResult<IReadOnlyList<RegistrarDsRecord>, RegistrarRefusalReason>.Done(domain.DnsSec);
+            },
+            ValueResult<IReadOnlyList<RegistrarDsRecord>, RegistrarRefusalReason>.Refused,
+            ValueResult<IReadOnlyList<RegistrarDsRecord>, RegistrarRefusalReason>.NotFound,
+            ct);
+    }
+
+    /// <summary>Replaces the DNSSEC records of a domain.</summary>
+    /// <param name="context">The account, the domain and the complete set; an empty set turns DNSSEC off.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>Done, not found, or a refusal.</returns>
+    public async Task<ActionResult> SetDnssecAsync(RegistrarDnssecContext context, CancellationToken ct)
+    {
+        var change = NameAmDomainChange.ForDnsSec(context.Records);
+        return await ChangeAsync(context.Connection, context.Domain.Name, change, RegistrarRefusalReason.Other, ct);
     }
 
     /// <summary>Looks a domain name up in the list of the account.</summary>

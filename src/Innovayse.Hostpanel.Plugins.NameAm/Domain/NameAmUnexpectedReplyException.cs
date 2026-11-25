@@ -43,6 +43,10 @@ public sealed class NameAmUnexpectedReplyException : Exception
             NameAmUnexpectedKind.UnreadableWhois => "Name.am gave no usable dates for the domain.",
             NameAmUnexpectedKind.UnreadableZone =>
                 "The DNS zone holds a record that could not be read, so it was not rewritten.",
+            NameAmUnexpectedKind.UnreadableDnssec =>
+                "The domain lists a DNSSEC record that could not be read, so the set is not complete.",
+            NameAmUnexpectedKind.AccessRefused => "Name.am refused the credential of the account for this call.",
+            NameAmUnexpectedKind.SettingsNotApplied => "Name.am did not take the switches that came with the order.",
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "The kind is not known."),
         };
 

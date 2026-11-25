@@ -105,6 +105,27 @@ internal static class NameAmMembers
     /// <summary>The price of a plan.</summary>
     public const string CurrentPrice = "currentPrice";
 
+    /// <summary>The DNSSEC delegation signer records of a domain.</summary>
+    public const string DnsSec = "dnsSec";
+
+    /// <summary>The key tag of a DNSSEC record.</summary>
+    public const string Tag = "tag";
+
+    /// <summary>The algorithm number of a DNSSEC record.</summary>
+    public const string Algorithm = "algorithm";
+
+    /// <summary>The digest type number of a DNSSEC record.</summary>
+    public const string DigestType = "digestType";
+
+    /// <summary>The digest of a DNSSEC record.</summary>
+    public const string Digest = "digest";
+
+    /// <summary>Whether Name.am marks a name as a premium name.</summary>
+    public const string Premium = "premium";
+
+    /// <summary>Whether Name.am accepts a name as a domain name of its suffix.</summary>
+    public const string Valid = "valid";
+
     /// <summary>The text of an error object.</summary>
     public const string Message = "message";
 

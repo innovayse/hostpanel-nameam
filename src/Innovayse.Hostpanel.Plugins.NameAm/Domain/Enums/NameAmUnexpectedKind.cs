@@ -32,4 +32,19 @@ public enum NameAmUnexpectedKind
 
     /// <summary>The zone holds a record that cannot be read, so rewriting it would lose that record.</summary>
     UnreadableZone = 9,
+
+    /// <summary>The domain lists a DNSSEC record that cannot be read, so the set cannot be reported as it stands.</summary>
+    UnreadableDnssec = 10,
+
+    /// <summary>
+    /// Name.am refused the credential on a read (401 or 403), after the session was opened on it or on an API key that
+    /// cannot be tried beforehand. The operation answers access denied; the exception never leaves the plugin.
+    /// </summary>
+    AccessRefused = 11,
+
+    /// <summary>
+    /// A domain was bought or is held, but Name.am did not take the switches the order asked for, so the order is not
+    /// known to be complete and the host repeats it.
+    /// </summary>
+    SettingsNotApplied = 12,
 }
