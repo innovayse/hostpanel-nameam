@@ -125,14 +125,13 @@ public sealed partial class PluginManifestTests
     }
 
     /// <summary>
-    /// The plugin reads members that SDK 3.11.0 added (the domain list, the role contacts and the extended
-    /// attributes), so the manifest asks for a host that provides them. No member of a later SDK is used, so the minimum
-    /// is unchanged by the move to SDK 3.16.0.
+    /// The plugin is built on SDK 3.16.0, which Hostpanel first ships in 0.10.0, so the manifest asks for that host:
+    /// an older one cannot load the package, and the marketplace refuses a minimum below the host that ships the SDK.
     /// </summary>
     [Fact]
-    public void Manifest_AsksForAHostThatProvidesTheSdk3_11Members()
+    public void Manifest_AsksForTheFirstHostThatShipsItsSdk()
     {
-        ReadManifest().MinHostVersion.Should().Be("0.8.0");
+        ReadManifest().MinHostVersion.Should().Be("0.10.0");
     }
 
     /// <summary>
