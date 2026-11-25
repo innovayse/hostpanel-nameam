@@ -11,7 +11,7 @@ namespace Innovayse.Hostpanel.Plugins.NameAm.Infrastructure.Storage;
 /// restart and every instance of the host share the token one of them obtained.
 /// </summary>
 /// <remarks>
-/// The key carries a digest of the address, the account and the test mode, never the account itself, because a key is
+/// The key carries a digest of the address and the account, never the account itself, because a key is
 /// not a secret place. The token is the value and is never logged. The host keeps the plugin data until the plugin's
 /// data is purged.
 /// </remarks>
@@ -48,12 +48,12 @@ internal sealed class NameAmPluginTokenStore : INameAmTokenStore
         await _store.RemoveAsync(KeyFor(connection), ct);
     }
 
-    /// <summary>Builds the key of a connection: the digest of its address, account and test mode.</summary>
+    /// <summary>Builds the key of a connection: the digest of its address and account.</summary>
     /// <param name="connection">The connection.</param>
     /// <returns>The key, within the characters and the length the store allows.</returns>
     private static string KeyFor(NameAmConnection connection)
     {
-        var identity = $"{connection.ApiUrl}|{connection.Email}|{connection.TestMode}";
+        var identity = $"{connection.ApiUrl}|{connection.Email}";
         var digest = SHA256.HashData(Encoding.UTF8.GetBytes(identity));
         return KeyPrefix + Convert.ToHexString(digest).ToLowerInvariant();
     }

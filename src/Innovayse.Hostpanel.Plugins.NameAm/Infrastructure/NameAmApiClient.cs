@@ -10,9 +10,9 @@ using Microsoft.Extensions.Logging;
 namespace Innovayse.Hostpanel.Plugins.NameAm.Infrastructure;
 
 /// <summary>
-/// The sign in to Name.am over the host's transport, and the token it issues. The token is kept in the
-/// <see cref="INameAmTokenStore"/>, so an operation resumes on the token the last one obtained, and a token Name.am
-/// rejects is replaced by one sign in.
+/// The door to Name.am over the host's transport. An API key is the bearer of every request as it stands. A password is
+/// signed in, and the token it issues is kept in the <see cref="INameAmTokenStore"/>, so an operation resumes on the
+/// token the last one obtained, and a token Name.am rejects is replaced by one sign in.
 /// </summary>
 /// <remarks>
 /// Logs carry the name of the call and the status number only: addresses, bodies, accounts, tokens and domains are never
@@ -44,6 +44,11 @@ internal sealed class NameAmApiClient : INameAmApi
     /// <inheritdoc/>
     public async Task<INameAmSession?> OpenSessionAsync(NameAmConnection connection, CancellationToken ct)
     {
+        if (connection.UsesApiKey)
+        {
+            return SessionOnApiKey(connection);
+        }
+
         var kept = await _tokens.FindAsync(connection, ct);
         if (kept is not null)
         {
@@ -56,6 +61,12 @@ internal sealed class NameAmApiClient : INameAmApi
     /// <inheritdoc/>
     public async Task<INameAmSession?> SignInAsync(NameAmConnection connection, CancellationToken ct)
     {
+        if (connection.UsesApiKey)
+        {
+            var session = SessionOnApiKey(connection);
+            return await session.IsAcceptedAsync(ct) ? session : null;
+        }
+
         var token = await LoginAsync(connection, ct);
         return token is null ? null : SessionOn(connection, token);
     }
@@ -77,6 +88,22 @@ internal sealed class NameAmApiClient : INameAmApi
         }
 
         return await LoginAsync(connection, ct);
+    }
+
+    /// <summary>Builds the session of an operation on an API key.</summary>
+    /// <param name="connection">The account and the address of the API; its credential is the key.</param>
+    /// <returns>
+    /// The session. Nothing can replace a key Name.am rejects, so the session never renews and the rejection is the
+    /// answer.
+    /// </returns>
+    private NameAmSession SessionOnApiKey(NameAmConnection connection)
+    {
+        return new NameAmSession(
+            _http,
+            _logger,
+            connection,
+            connection.Credential,
+            static (_, _) => Task.FromResult<string?>(null));
     }
 
     /// <summary>Builds the session of an operation on a token.</summary>
@@ -101,7 +128,7 @@ internal sealed class NameAmApiClient : INameAmApi
     /// <exception cref="NameAmUnexpectedReplyException">The answer settles nothing about the account.</exception>
     private async Task<string?> LoginAsync(NameAmConnection connection, CancellationToken ct)
     {
-        var json = NameAmJson.Write(new NameAmLoginWire(connection.Email, connection.Password, string.Empty));
+        var json = NameAmJson.Write(new NameAmLoginWire(connection.Email, connection.Credential, string.Empty));
         var url = NameAmEndpoints.Url(connection, NameAmEndpoints.Login);
         var reply = await _http.SendAsync(HttpMethod.Post, url, json, null, ct);
         _logger.LogDebug("Name.am {Operation} answered {Status}.", NameAmOperation.SignIn, (int)reply.Status);

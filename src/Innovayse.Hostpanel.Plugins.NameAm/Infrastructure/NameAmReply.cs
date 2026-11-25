@@ -20,6 +20,11 @@ internal sealed record NameAmReply(HttpStatusCode Status, string Body)
     /// <exception cref="NameAmUnexpectedReplyException">The status is not a success.</exception>
     public void RequireSuccess()
     {
+        if (Class == NameAmStatusClass.AccessDenied)
+        {
+            throw new NameAmUnexpectedReplyException(NameAmUnexpectedKind.AccessRefused, (int)Status);
+        }
+
         if (Class != NameAmStatusClass.Success)
         {
             throw new NameAmUnexpectedReplyException(NameAmUnexpectedKind.UnexpectedStatus, (int)Status);

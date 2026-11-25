@@ -159,8 +159,7 @@ public sealed class NameAmTokenTests
         var connection = new NameAmConnection(
             StubNameAmServer.Email,
             StubNameAmServer.Password,
-            NameAmSamples.ApiUrl,
-            false);
+            NameAmSamples.ApiUrl);
         var tokens = new NameAmPluginTokenStore(harness.Store);
         await tokens.SaveAsync(connection, StaleToken, CancellationToken.None);
         var http = new NameAmHttp(new StubNameAmTransport(harness.Server), NameAmLimits.ResponseDeadline, TimeProvider.System);
@@ -207,7 +206,7 @@ public sealed class NameAmTokenTests
         var harness = HarnessWithDomain();
         var wrong = NameAmSamples.Account(StubNameAmServer.Email, "wrong");
         await new NameAmPluginTokenStore(harness.Store).SaveAsync(
-            new NameAmConnection(StubNameAmServer.Email, "wrong", NameAmSamples.ApiUrl, false),
+            new NameAmConnection(StubNameAmServer.Email, "wrong", NameAmSamples.ApiUrl),
             StaleToken,
             CancellationToken.None);
         var context = new RegistrarFlagContext(wrong, NameAmSamples.Domain, true);
@@ -249,7 +248,7 @@ public sealed class NameAmTokenTests
         var harness = new NameAmHarness();
         var wrong = NameAmSamples.Account(StubNameAmServer.Email, "wrong");
         await new NameAmPluginTokenStore(harness.Store).SaveAsync(
-            new NameAmConnection(StubNameAmServer.Email, "wrong", NameAmSamples.ApiUrl, false),
+            new NameAmConnection(StubNameAmServer.Email, "wrong", NameAmSamples.ApiUrl),
             StubNameAmServer.Token,
             CancellationToken.None);
 

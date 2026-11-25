@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Hostpanel.Sdk.Plugins.Registrar;
 using Innovayse.Hostpanel.Plugins.NameAm.Domain;
 using Innovayse.Hostpanel.Plugins.NameAm.Domain.Enums;
 using Innovayse.Hostpanel.Plugins.NameAm.Infrastructure.Json;
@@ -243,7 +244,97 @@ public sealed class NameAmDomainReaderTests
         const string answer = """[{"domain":"other.am","available":true},{"domain":"Example.am","available":true}]""";
         using var document = JsonDocument.Parse(answer);
 
-        NameAmDomainReader.ReadAvailability(document.RootElement, "example.am").Should().BeTrue();
-        NameAmDomainReader.ReadAvailability(document.RootElement, "third.am").Should().BeFalse();
+        NameAmDomainReader.ReadAvailability(document.RootElement, "example.am").IsAvailable.Should().BeTrue();
+        NameAmDomainReader.ReadAvailability(document.RootElement, "third.am").Should().Be(NameAmAvailability.NotOffered);
+    }
+
+    /// <summary>
+    /// The availability answer is also read as the map keyed by the name that the documentation of Name.am shows, with
+    /// the premium and validity flags it carries.
+    /// </summary>
+    [Fact]
+    public void ReadAvailability_ReadsTheMapOfTheDocumentation()
+    {
+        const string answer = """
+            {"gold.xyz":{"domain":"gold.xyz","available":true,"premium":true,"valid":true,"tld":"xyz","price":1.98},
+             "bad.xyz":{"domain":"bad.xyz","available":false,"premium":false,"valid":false}}
+            """;
+        using var document = JsonDocument.Parse(answer);
+
+        NameAmDomainReader.ReadAvailability(document.RootElement, "gold.xyz")
+            .Should().Be(new NameAmAvailability(true, true, true));
+        NameAmDomainReader.ReadAvailability(document.RootElement, "bad.xyz")
+            .Should().Be(new NameAmAvailability(false, false, false));
+    }
+
+    /// <summary>
+    /// A flag the entry does not state reads as not premium and as valid, because Name.am states a fact only when it
+    /// has one.
+    /// </summary>
+    [Fact]
+    public void ReadAvailability_WithoutTheFlags_ReadsNotPremiumAndValid()
+    {
+        using var document = JsonDocument.Parse("""[{"domain":"free.am","available":true}]""");
+
+        NameAmDomainReader.ReadAvailability(document.RootElement, "free.am")
+            .Should().Be(new NameAmAvailability(true, false, true));
+    }
+
+    /// <summary>An answer that is neither a list nor a map is not the API and throws.</summary>
+    /// <param name="json">The answer.</param>
+    [Theory]
+    [InlineData("\"none\"")]
+    [InlineData("7")]
+    [InlineData("null")]
+    public void ReadAvailability_WithAnAnswerThatIsNotTheApi_Throws(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+
+        var act = () => NameAmDomainReader.ReadAvailability(document.RootElement, "free.am");
+
+        act.Should().ThrowExactly<NameAmUnexpectedReplyException>().Which.Kind.Should().Be(NameAmUnexpectedKind.NotApi);
+    }
+
+    /// <summary>The DNSSEC records of a domain are read, and a domain without them has DNSSEC off.</summary>
+    [Fact]
+    public void Find_ReadsTheDnssecRecords()
+    {
+        var domain = Find(
+            """
+            {"docs":[
+              {"domain":"on","tld":"am","dnsSec":[
+                {"validity":true,"tag":12345,"algorithm":13,"digestType":2,"digest":"49FD"}]},
+              {"domain":"off","tld":"am"},
+              {"domain":"null","tld":"am","dnsSec":null}]}
+            """,
+            "on.am").Present();
+        var off = Find("""{"docs":[{"domain":"off","tld":"am"}]}""", "off.am").Present();
+        var none = Find("""{"docs":[{"domain":"null","tld":"am","dnsSec":null}]}""", "null.am").Present();
+
+        domain.DnsSec.Should().Equal(new RegistrarDsRecord(12345, 13, 2, "49FD"));
+        domain.HasUnreadableDnssec.Should().BeFalse();
+        off.DnsSec.Should().BeEmpty();
+        off.HasUnreadableDnssec.Should().BeFalse();
+        none.DnsSec.Should().BeEmpty();
+    }
+
+    /// <summary>
+    /// A DNSSEC list that is not a list, and a record that lacks a number or the digest, are flagged as unreadable
+    /// instead of being left out.
+    /// </summary>
+    /// <param name="dnssec">The value of the <c>dnsSec</c> member.</param>
+    [Theory]
+    [InlineData("\"on\"")]
+    [InlineData("""[{"tag":1,"algorithm":13,"digestType":2}]""")]
+    [InlineData("""[{"tag":"1","algorithm":13,"digestType":2,"digest":"49FD"}]""")]
+    [InlineData("""[{"tag":1,"algorithm":13.5,"digestType":2,"digest":"49FD"}]""")]
+    [InlineData("""[{"tag":1,"algorithm":13,"digestType":2,"digest":" "}]""")]
+    public void Find_FlagsADnssecListItCannotRead(string dnssec)
+    {
+        var page = """{"docs":[{"domain":"on","tld":"am","dnsSec":""" + dnssec + "}]}";
+
+        var domain = Find(page, "on.am").Present();
+
+        domain.HasUnreadableDnssec.Should().BeTrue();
     }
 }

@@ -62,6 +62,14 @@ public sealed class NameAmDomainTests
         return new RegistrarContactContext(NameAmSamples.Connection(), NameAmSamples.Domain, contact);
     }
 
+    /// <summary>Builds a change of the DNSSEC records of the sample domain.</summary>
+    /// <param name="records">The complete set.</param>
+    /// <returns>The context.</returns>
+    private static RegistrarDnssecContext DnssecChange(IReadOnlyList<RegistrarDsRecord> records)
+    {
+        return new RegistrarDnssecContext(NameAmSamples.Connection(), NameAmSamples.Domain, records);
+    }
+
     /// <summary>Builds a WHOIS lookup of a name.</summary>
     /// <param name="name">The name.</param>
     /// <returns>The context.</returns>
@@ -280,17 +288,55 @@ public sealed class NameAmDomainTests
         thrown.Which.Kind.Should().Be(NameAmUnexpectedKind.NotApi);
     }
 
-    /// <summary>Automatic renewal and the cancelling of a transfer are not supported and send nothing.</summary>
+    /// <summary>The automatic renewal sends exactly the switch and nothing else, and the domain keeps it.</summary>
+    /// <param name="enabled">The wanted state.</param>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SetAutoRenew_SendsOnlyTheSwitch(bool enabled)
+    {
+        var harness = HarnessWithDomain();
+        harness.Server.Find(NameAmSamples.DomainName).Present().AutoRenew = !enabled;
+
+        var result = await harness.Plugin.SetAutoRenewAsync(NameAmSamples.Flag(enabled), Ct);
+
+        result.Outcome.Should().Be(PanelOperationOutcome.Succeeded);
+        Change(harness).Path.Should().Be(DomainPath);
+        Change(harness).Body.Should().Be(enabled ? """{"autoRenew":true}""" : """{"autoRenew":false}""");
+        harness.Server.Find(NameAmSamples.DomainName).Present().AutoRenew.Should().Be(enabled);
+    }
+
+    /// <summary>
+    /// The automatic renewal of a domain the account does not hold is not found, and Name.am turning the change down is
+    /// a refusal.
+    /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
-    public async Task AutoRenewAndCancelTransfer_AreNotSupported()
+    public async Task SetAutoRenew_OfAnUnknownDomain_IsNotFound_AndADeclinedChangeIsRefused()
+    {
+        var harness = HarnessWithDomain();
+        var ghost = new RegistrarFlagContext(NameAmSamples.Connection(), new RegistrarDomain("ghost.am", "ghost.am"), true);
+        var unknown = await harness.Plugin.SetAutoRenewAsync(ghost, Ct);
+
+        var declined = HarnessWithDomain();
+        declined.Server.Script(HttpMethod.Put, DomainPath, StubReply.Json(HttpStatusCode.UnprocessableEntity, "{}"));
+        var declinedResult = await declined.Plugin.SetAutoRenewAsync(NameAmSamples.Flag(true), Ct);
+
+        unknown.Outcome.Should().Be(PanelOperationOutcome.NotFound);
+        declinedResult.Outcome.Should().Be(PanelOperationOutcome.Refused);
+        declinedResult.Reason.Should().Be(RegistrarRefusalReason.Other);
+    }
+
+    /// <summary>Cancelling a transfer is not supported and sends nothing.</summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task CancelTransfer_IsNotSupported()
     {
         var harness = HarnessWithDomain();
 
-        var autoRenew = await harness.Plugin.SetAutoRenewAsync(NameAmSamples.Flag(true), Ct);
         var cancel = await harness.Plugin.CancelTransferAsync(NameAmSamples.DomainContext(), Ct);
 
-        autoRenew.Outcome.Should().Be(PanelOperationOutcome.NotSupported);
         cancel.Outcome.Should().Be(PanelOperationOutcome.NotSupported);
         harness.Server.Requests.Should().BeEmpty();
     }
@@ -415,21 +461,133 @@ public sealed class NameAmDomainTests
     }
 
     /// <summary>
-    /// A change of the contact whose other roles differ from the registrant is refused without a request, because the
-    /// roles Name.am supports are unverified and only the registrant would be sent.
+    /// A change of the contact sends the contact the host gives for each role, and the registrant for a role it gives
+    /// none for; the domain keeps each one.
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
-    public async Task SetContact_WithRoleContactsThatDiffer_IsRefusedAndSendsNothing()
+    public async Task SetContact_SendsEachRoleItsOwnContact()
     {
         var harness = HarnessWithDomain();
         var context = ContactChange(NameAmSamples.Contact) with { RoleContacts = NameAmSamples.RoleContacts };
 
         var result = await harness.Plugin.SetContactAsync(context, Ct);
 
+        result.Outcome.Should().Be(PanelOperationOutcome.Succeeded);
+        var body = Change(harness).Json.Present();
+        ((string?)body["registrantContacts"].Present()["firstName"]).Should().Be("Ani");
+        ((string?)body["administrativeContacts"].Present()["firstName"]).Should().Be("Other");
+        ((string?)body["technicalContacts"].Present()["firstName"]).Should().Be("Ani");
+        ((string?)body["billingContacts"].Present()["firstName"]).Should().Be("Ani");
+        var domain = harness.Server.Find(NameAmSamples.DomainName).Present();
+        ((string?)domain.AdministrativeContact.Present()["firstName"]).Should().Be("Other");
+    }
+
+    /// <summary>
+    /// A change of the contact whose role contact is not complete is refused as invalid without a request.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task SetContact_WithAnIncompleteRoleContact_IsRefusedAndSendsNothing()
+    {
+        var harness = HarnessWithDomain();
+        var broken = NameAmSamples.Contact with { Phone = string.Empty };
+        var context = ContactChange(NameAmSamples.Contact) with { RoleContacts = new RegistrarRoleContacts(null, broken, null) };
+
+        var result = await harness.Plugin.SetContactAsync(context, Ct);
+
         result.Outcome.Should().Be(PanelOperationOutcome.Refused);
-        result.Reason.Should().Be(RegistrarRefusalReason.Other);
+        result.Reason.Should().Be(RegistrarRefusalReason.ContactInvalid);
         harness.Server.Requests.Should().BeEmpty();
+    }
+
+    /// <summary>The DNSSEC records the domain lists are read as the records of the host.</summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task GetDnssec_ReadsTheListedRecords()
+    {
+        var harness = HarnessWithDomain();
+        harness.Server.Find(NameAmSamples.DomainName).Present().DnsSec = JsonNode.Parse(
+            """[{"validity":true,"tag":12345,"algorithm":13,"digestType":2,"digest":"49FD46E6C4B45C55D4AC69E9"}]""")
+            .Present().AsArray();
+
+        var result = await harness.Plugin.GetDnssecAsync(NameAmSamples.DomainContext(), Ct);
+
+        result.Value.Present().Should().Equal(new RegistrarDsRecord(12345, 13, 2, "49FD46E6C4B45C55D4AC69E9"));
+    }
+
+    /// <summary>
+    /// A domain that lists no DNSSEC records, or a null list, has DNSSEC off; a domain the account does not hold is not
+    /// found.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task GetDnssec_WithoutRecords_IsEmpty_AndAnUnknownDomainIsNotFound()
+    {
+        var harness = HarnessWithDomain();
+        var listed = HarnessWithDomain();
+        listed.Server.Find(NameAmSamples.DomainName).Present().DnsSec = new JsonArray();
+
+        var absent = await harness.Plugin.GetDnssecAsync(NameAmSamples.DomainContext(), Ct);
+        var empty = await listed.Plugin.GetDnssecAsync(NameAmSamples.DomainContext(), Ct);
+        var unknown = await harness.Plugin.GetDnssecAsync(NameAmSamples.DomainContext("ghost.am"), Ct);
+
+        absent.Value.Present().Should().BeEmpty();
+        empty.Value.Present().Should().BeEmpty();
+        unknown.Outcome.Should().Be(PanelOperationOutcome.NotFound);
+    }
+
+    /// <summary>
+    /// A DNSSEC record that cannot be read throws instead of being left out, because a record left out would read as
+    /// DNSSEC being off.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task GetDnssec_WithAnUnreadableRecord_Throws()
+    {
+        var harness = HarnessWithDomain();
+        harness.Server.Find(NameAmSamples.DomainName).Present().DnsSec = JsonNode.Parse(
+            """[{"validity":true,"tag":"twelve","algorithm":13,"digestType":2,"digest":"49FD"}]""").Present().AsArray();
+
+        var act = () => harness.Plugin.GetDnssecAsync(NameAmSamples.DomainContext(), Ct);
+
+        var thrown = await act.Should().ThrowExactlyAsync<NameAmUnexpectedReplyException>();
+        thrown.Which.Kind.Should().Be(NameAmUnexpectedKind.UnreadableDnssec);
+    }
+
+    /// <summary>
+    /// A set of DNSSEC records is sent as the complete list and the domain keeps it; an empty set switches DNSSEC off.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task SetDnssec_SendsTheCompleteList_AndAnEmptySetSwitchesItOff()
+    {
+        var harness = HarnessWithDomain();
+        var record = new RegistrarDsRecord(12345, 13, 2, "49FD46E6C4B45C55D4AC69E9");
+
+        var set = await harness.Plugin.SetDnssecAsync(DnssecChange([record]), Ct);
+        var cleared = await harness.Plugin.SetDnssecAsync(DnssecChange([]), Ct);
+
+        set.Outcome.Should().Be(PanelOperationOutcome.Succeeded);
+        cleared.Outcome.Should().Be(PanelOperationOutcome.Succeeded);
+        var bodies = harness.Server.Requests.Where(request => request.Method == "PUT").Select(request => request.Body);
+        bodies.Should().Equal(
+            """{"dnsSec":[{"validity":true,"tag":12345,"algorithm":13,"digestType":2,"digest":"49FD46E6C4B45C55D4AC69E9"}]}""",
+            """{"dnsSec":[]}""");
+        harness.Server.Find(NameAmSamples.DomainName).Present().DnsSec.Present().Should().BeEmpty();
+    }
+
+    /// <summary>The DNSSEC set of a domain the account does not hold is not found.</summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task SetDnssec_OfAnUnknownDomain_IsNotFound()
+    {
+        var harness = HarnessWithDomain();
+        var context = new RegistrarDnssecContext(NameAmSamples.Connection(), new RegistrarDomain("ghost.am", "ghost.am"), []);
+
+        var result = await harness.Plugin.SetDnssecAsync(context, Ct);
+
+        result.Outcome.Should().Be(PanelOperationOutcome.NotFound);
     }
 
     /// <summary>

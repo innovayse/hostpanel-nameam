@@ -72,4 +72,31 @@ public sealed class NameAmContactChecksTests
                 .And.NotContain("Flat 2")
             .And.Contain("Country = AM");
     }
+
+    /// <summary>Roles with no contact, and roles whose contacts are all complete, are complete.</summary>
+    [Fact]
+    public void AreCompleteForPurchase_WithNoContactOrCompleteOnes_IsTrue()
+    {
+        RegistrarRoleContacts.None.AreCompleteForPurchase().Should().BeTrue();
+        new RegistrarRoleContacts(Complete, Complete, Complete).AreCompleteForPurchase().Should().BeTrue();
+    }
+
+    /// <summary>A role whose contact is not complete makes the roles incomplete, whichever the role.</summary>
+    /// <param name="role">The role that holds the broken contact: admin, technical or billing.</param>
+    [Theory]
+    [InlineData("admin")]
+    [InlineData("technical")]
+    [InlineData("billing")]
+    public void AreCompleteForPurchase_WithAnIncompleteRole_IsFalse(string role)
+    {
+        var broken = Complete with { Email = string.Empty };
+        var roles = role switch
+        {
+            "admin" => new RegistrarRoleContacts(broken, null, null),
+            "technical" => new RegistrarRoleContacts(null, broken, null),
+            _ => new RegistrarRoleContacts(null, null, broken),
+        };
+
+        roles.AreCompleteForPurchase().Should().BeFalse();
+    }
 }

@@ -55,7 +55,7 @@ internal sealed class NameAmSession : INameAmSession
     }
 
     /// <inheritdoc/>
-    public async Task<bool> CheckAvailabilityAsync(NameAmDomainName domain, CancellationToken ct)
+    public async Task<NameAmAvailability> CheckAvailabilityAsync(NameAmDomainName domain, CancellationToken ct)
     {
         var json = NameAmJson.Write(new[] { new NameAmDomainCheckWire(domain.Tld, domain.Full) });
         var path = NameAmEndpoints.DomainCheck;
@@ -64,6 +64,26 @@ internal sealed class NameAmSession : INameAmSession
 
         using var document = NameAmJson.Parse(reply.Body);
         return NameAmDomainReader.ReadAvailability(document.RootElement, domain.Full);
+    }
+
+    /// <summary>
+    /// Asks Name.am for the profile of the account, which proves that the credential is accepted. Read only. It is the
+    /// connection test of an API key, which has no sign in to prove it.
+    /// </summary>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns><see langword="true"/> when Name.am answers; <see langword="false"/> when it rejects the credential.</returns>
+    /// <exception cref="NameAmUnavailableException">Name.am gave no answer the plugin can use.</exception>
+    /// <exception cref="NameAmUnexpectedReplyException">The answer is not the API or proves nothing.</exception>
+    public async Task<bool> IsAcceptedAsync(CancellationToken ct)
+    {
+        var reply = await SendAsync(HttpMethod.Get, NameAmEndpoints.User, null, NameAmOperation.ReadAccount, ct);
+        if (reply.Class == NameAmStatusClass.AccessDenied)
+        {
+            return false;
+        }
+
+        reply.RequireSuccess();
+        return true;
     }
 
     /// <inheritdoc/>

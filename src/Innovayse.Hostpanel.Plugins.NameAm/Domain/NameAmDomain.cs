@@ -17,10 +17,17 @@ namespace Innovayse.Hostpanel.Plugins.NameAm.Domain;
 /// <see langword="true"/> when the zone holds a record the plugin could not read. Such a zone is never written back,
 /// because the write would lose that record.
 /// </param>
+/// <param name="DnsSec">The DNSSEC delegation signer records that could be read; empty when DNSSEC is off.</param>
+/// <param name="HasUnreadableDnssec">
+/// <see langword="true"/> when the domain lists a DNSSEC record the plugin could not read, so the set read is not
+/// complete and must not be reported as the whole set.
+/// </param>
 public sealed record NameAmDomain(
     bool IsActive,
     DateTimeOffset? RegisteredAt,
     DateTimeOffset? ExpiresAt,
     RegistrarContact? Registrant,
     NameAmZone Zone,
-    bool HasUnreadableRecords);
+    bool HasUnreadableRecords,
+    IReadOnlyList<RegistrarDsRecord> DnsSec,
+    bool HasUnreadableDnssec);

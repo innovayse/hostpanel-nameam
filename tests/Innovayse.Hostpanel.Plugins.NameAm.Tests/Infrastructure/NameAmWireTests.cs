@@ -1,11 +1,14 @@
 using System.Net;
 using System.Text.Json;
+using System.Text.Json.Nodes;
+using Hostpanel.Sdk.Plugins.Registrar;
 using Innovayse.Hostpanel.Plugins.NameAm.Domain;
 using Innovayse.Hostpanel.Plugins.NameAm.Domain.Enums;
 using Innovayse.Hostpanel.Plugins.NameAm.Infrastructure;
 using Innovayse.Hostpanel.Plugins.NameAm.Infrastructure.Configuration;
 using Innovayse.Hostpanel.Plugins.NameAm.Infrastructure.Json;
 using Innovayse.Hostpanel.Plugins.NameAm.Infrastructure.Wire;
+using Innovayse.Hostpanel.Plugins.NameAm.Tests.Fixtures;
 
 namespace Innovayse.Hostpanel.Plugins.NameAm.Tests.Infrastructure;
 
@@ -14,21 +17,15 @@ namespace Innovayse.Hostpanel.Plugins.NameAm.Tests.Infrastructure;
 /// </summary>
 public sealed class NameAmWireTests
 {
-    /// <summary>
-    /// An address is the API address and the path, and in test mode carries the test parameter after any existing
-    /// query.
-    /// </summary>
+    /// <summary>An address is the API address and the path, with the query it has and nothing added.</summary>
     [Fact]
-    public void Url_AddsTheTestParameterOnlyInTestMode()
+    public void Url_IsTheApiAddressAndThePath()
     {
-        var live = new NameAmConnection("a@example.test", "secret", "https://api.name.am.test", false);
-        var test = live with { TestMode = true };
+        var connection = new NameAmConnection("a@example.test", "secret", "https://api.name.am.test");
 
-        NameAmEndpoints.Url(live, "/client/domains?page=2").Should()
+        NameAmEndpoints.Url(connection, "/client/domains?page=2").Should()
             .Be("https://api.name.am.test/client/domains?page=2");
-        NameAmEndpoints.Url(test, "/client/domains?page=2").Should()
-            .Be("https://api.name.am.test/client/domains?page=2&testmode=1");
-        NameAmEndpoints.Url(test, "/auth/login").Should().Be("https://api.name.am.test/auth/login?testmode=1");
+        NameAmEndpoints.Url(connection, "/auth/login").Should().Be("https://api.name.am.test/auth/login");
     }
 
     /// <summary>A domain path escapes the name, and a blank name is not a path.</summary>
@@ -115,6 +112,69 @@ public sealed class NameAmWireTests
         body.Should().Be("""{"transferLock":false}""");
     }
 
+    /// <summary>The body of an automatic renewal change is the switch alone.</summary>
+    [Fact]
+    public void Update_ForAutoRenew_WritesOnlyTheSwitch()
+    {
+        var body = NameAmJson.Write(NameAmWireMapper.ToUpdate(NameAmDomainChange.ForAutoRenew(true)));
+
+        body.Should().Be("""{"autoRenew":true}""");
+    }
+
+    /// <summary>
+    /// The change that follows a purchase carries only the switches that were asked for, so a switch that was not asked
+    /// for is left as Name.am has it.
+    /// </summary>
+    /// <param name="whoisPrivacy">Whether privacy is asked for.</param>
+    /// <param name="autoRenew">Whether the renewal is asked for.</param>
+    /// <param name="expected">The body.</param>
+    [Theory]
+    [InlineData(true, false, """{"whoIsPrivacyStatus":true}""")]
+    [InlineData(false, true, """{"autoRenew":true}""")]
+    [InlineData(true, true, """{"whoIsPrivacyStatus":true,"autoRenew":true}""")]
+    public void Update_ForPurchaseSettings_WritesOnlyTheSwitchesAskedFor(
+        bool whoisPrivacy,
+        bool autoRenew,
+        string expected)
+    {
+        var change = NameAmDomainChange.ForPurchaseSettings(whoisPrivacy, autoRenew);
+
+        NameAmJson.Write(NameAmWireMapper.ToUpdate(change)).Should().Be(expected);
+    }
+
+    /// <summary>
+    /// A contact change sends the registrant, the roles the host gives, and the registrant again for each role it gives
+    /// none for.
+    /// </summary>
+    [Fact]
+    public void Update_ForContact_SendsEachRoleItsOwnContact()
+    {
+        var billing = NameAmSamples.Contact with { FirstName = "Bill" };
+        var roles = new RegistrarRoleContacts(null, null, billing);
+
+        var change = NameAmDomainChange.ForContact(NameAmSamples.Contact, roles);
+        var body = JsonNode.Parse(NameAmJson.Write(NameAmWireMapper.ToUpdate(change))).Present();
+
+        ((string?)body["registrantContacts"].Present()["firstName"]).Should().Be("Ani");
+        ((string?)body["administrativeContacts"].Present()["firstName"]).Should().Be("Ani");
+        ((string?)body["technicalContacts"].Present()["firstName"]).Should().Be("Ani");
+        ((string?)body["billingContacts"].Present()["firstName"]).Should().Be("Bill");
+    }
+
+    /// <summary>The DNSSEC body lists each record in force, and an empty set is sent as an empty list.</summary>
+    [Fact]
+    public void Update_ForDnsSec_WritesTheRecordsAndAnEmptySetAsAnEmptyList()
+    {
+        var record = new RegistrarDsRecord(12345, 13, 2, "49FD46E6C4B45C55D4AC69E9");
+
+        var set = NameAmJson.Write(NameAmWireMapper.ToUpdate(NameAmDomainChange.ForDnsSec([record])));
+        var cleared = NameAmJson.Write(NameAmWireMapper.ToUpdate(NameAmDomainChange.ForDnsSec([])));
+
+        set.Should().Be(
+            """{"dnsSec":[{"validity":true,"tag":12345,"algorithm":13,"digestType":2,"digest":"49FD46E6C4B45C55D4AC69E9"}]}""");
+        cleared.Should().Be("""{"dnsSec":[]}""");
+    }
+
     /// <summary>A zone body sends every record as a create and keeps the priority key even when it is null.</summary>
     [Fact]
     public void Update_WritesTheZoneAsCreatesWithTheNullPriority()
@@ -138,7 +198,14 @@ public sealed class NameAmWireTests
     public void Item_ForARenewal_HasThePlanAndNoContact()
     {
         var domain = new NameAmDomainName("example", "am");
-        var purchase = new NameAmPurchase(NameAmPurchaseKind.Renewal, domain, 3, null, null, []);
+        var purchase = new NameAmPurchase(
+            NameAmPurchaseKind.Renewal,
+            domain,
+            3,
+            null,
+            RegistrarRoleContacts.None,
+            null,
+            []);
 
         var body = NameAmJson.Write(NameAmWireMapper.ToItem(purchase));
 

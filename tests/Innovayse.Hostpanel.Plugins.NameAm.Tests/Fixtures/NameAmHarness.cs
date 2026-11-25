@@ -15,15 +15,16 @@ public sealed class NameAmHarness
 {
     /// <summary>Initializes a new instance of the <see cref="NameAmHarness"/> class over the stand-in.</summary>
     public NameAmHarness()
-        : this(null)
+        : this(null, new Dictionary<string, string?>())
     {
     }
 
     /// <summary>Initializes a new instance of the <see cref="NameAmHarness"/> class.</summary>
     /// <param name="handler">The handler the transport sends to, or <see langword="null"/> for the stand-in.</param>
-    private NameAmHarness(HttpMessageHandler? handler)
+    /// <param name="settings">The configuration the host would give the plugin, by its full key.</param>
+    private NameAmHarness(HttpMessageHandler? handler, IReadOnlyDictionary<string, string?> settings)
     {
-        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>()).Build();
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
         Plugin = new NameAmRegistrarPlugin(
             configuration,
             new TypedLogger(Log),
@@ -58,6 +59,25 @@ public sealed class NameAmHarness
     /// <returns>The harness.</returns>
     public static NameAmHarness Over(HttpMessageHandler handler)
     {
-        return new NameAmHarness(handler);
+        return new NameAmHarness(handler, new Dictionary<string, string?>());
+    }
+
+    /// <summary>
+    /// Builds a harness over the stand-in whose configuration holds the settings an administrator saved, as the host
+    /// gives them to the plugin, so a status check reads them.
+    /// </summary>
+    /// <param name="email">The saved account e-mail, or <see langword="null"/> when none is saved.</param>
+    /// <param name="credential">The saved API key or password, or <see langword="null"/> when none is saved.</param>
+    /// <param name="apiUrl">The saved address of the API, or <see langword="null"/> when none is saved.</param>
+    /// <returns>The harness.</returns>
+    public static NameAmHarness Saved(string? email, string? credential, string? apiUrl)
+    {
+        var settings = new Dictionary<string, string?>
+        {
+            ["integration:nameam:email"] = email,
+            ["integration:nameam:password"] = credential,
+            ["integration:nameam:api_url"] = apiUrl,
+        };
+        return new NameAmHarness(null, settings);
     }
 }

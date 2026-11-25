@@ -10,6 +10,9 @@ internal static class NameAmEndpoints
     /// <summary>The sign in.</summary>
     public const string Login = "/auth/login";
 
+    /// <summary>The profile of the account, read to prove that a credential is accepted.</summary>
+    public const string User = "/client/user";
+
     /// <summary>The domain list of the account; a single domain is below it.</summary>
     public const string Domains = "/client/domains";
 
@@ -28,9 +31,6 @@ internal static class NameAmEndpoints
     /// <summary>The query parameter that selects a page of the domain list.</summary>
     public const string PageParameter = "page";
 
-    /// <summary>The query parameter that puts a request in test mode.</summary>
-    public const string TestModeQuery = "testmode=1";
-
     /// <summary>Builds the path of one domain, with the name escaped so nothing in it can change the path.</summary>
     /// <param name="domainName">The fully qualified domain name.</param>
     /// <returns>The path, for example <c>/client/domains/example.am</c>.</returns>
@@ -41,21 +41,12 @@ internal static class NameAmEndpoints
         return $"{Domains}/{Uri.EscapeDataString(domainName)}";
     }
 
-    /// <summary>
-    /// Builds the absolute address of a request. In test mode every request, the sign in included, carries the test
-    /// parameter.
-    /// </summary>
+    /// <summary>Builds the absolute address of a request.</summary>
     /// <param name="connection">The account and the address of the API.</param>
     /// <param name="pathAndQuery">The path, with its query when it has one.</param>
     /// <returns>The absolute address; it is never logged.</returns>
     public static string Url(NameAmConnection connection, string pathAndQuery)
     {
-        var url = connection.ApiUrl + pathAndQuery;
-        if (!connection.TestMode)
-        {
-            return url;
-        }
-
-        return url + (url.Contains('?') ? "&" : "?") + TestModeQuery;
+        return connection.ApiUrl + pathAndQuery;
     }
 }

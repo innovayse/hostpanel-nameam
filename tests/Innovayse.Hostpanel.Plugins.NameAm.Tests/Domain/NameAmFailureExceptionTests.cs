@@ -39,6 +39,8 @@ public sealed class NameAmFailureExceptionTests
     [InlineData(NameAmUnexpectedKind.ListNeverEnds)]
     [InlineData(NameAmUnexpectedKind.UnreadableWhois)]
     [InlineData(NameAmUnexpectedKind.UnreadableZone)]
+    [InlineData(NameAmUnexpectedKind.UnreadableDnssec)]
+    [InlineData(NameAmUnexpectedKind.AccessRefused)]
     public void Unexpected_HasAFixedPhrasePerKind(NameAmUnexpectedKind kind)
     {
         var plain = new NameAmUnexpectedReplyException(kind);

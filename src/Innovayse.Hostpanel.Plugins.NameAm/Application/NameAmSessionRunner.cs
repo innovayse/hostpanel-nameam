@@ -3,6 +3,7 @@ using Hostpanel.Sdk.Plugins.Provisioning;
 using Hostpanel.Sdk.Plugins.Registrar;
 using Innovayse.Hostpanel.Plugins.NameAm.Application.Interfaces;
 using Innovayse.Hostpanel.Plugins.NameAm.Domain;
+using Innovayse.Hostpanel.Plugins.NameAm.Domain.Enums;
 using Microsoft.Extensions.Logging;
 
 namespace Innovayse.Hostpanel.Plugins.NameAm.Application;
@@ -38,7 +39,8 @@ internal sealed class NameAmSessionRunner
     /// <param name="ct">Cancellation token.</param>
     /// <returns>
     /// The result of <paramref name="work"/>, or the refusal built by <paramref name="refuse"/> with
-    /// <see cref="RegistrarRefusalReason.AccessDenied"/> when the account is incomplete or rejected.
+    /// <see cref="RegistrarRefusalReason.AccessDenied"/> when the account is incomplete or rejected, at sign in or on
+    /// a read in the middle of the operation.
     /// </returns>
     public async Task<TResult> RunAsync<TResult>(
         RegistrarConnection registrar,
@@ -60,7 +62,17 @@ internal sealed class NameAmSessionRunner
             return refuse(RegistrarRefusalReason.AccessDenied);
         }
 
-        return await work(session);
+        try
+        {
+            return await work(session);
+        }
+        catch (NameAmUnexpectedReplyException ex) when (ex.Kind == NameAmUnexpectedKind.AccessRefused)
+        {
+            // An API key cannot be tried when the session opens, and a token can be revoked after it was found, so a read
+            // can meet the refusal in the middle of an operation. It is the same answer as a credential refused at sign in.
+            _logger.LogWarning("Name.am refused the credential.");
+            return refuse(RegistrarRefusalReason.AccessDenied);
+        }
     }
 
     /// <summary>
@@ -134,7 +146,7 @@ internal sealed class NameAmSessionRunner
     }
 
     /// <summary>Builds the connection from the account of the host.</summary>
-    /// <param name="registrar">The account the host sent.</param>
+    /// <param name="registrar">The account the host sent: the e-mail, and the API key or password.</param>
     /// <returns>
     /// The connection, or <see langword="null"/> when the account is not complete or its address is not an https
     /// address.
@@ -144,7 +156,6 @@ internal sealed class NameAmSessionRunner
         return NameAmConnectionFactory.Create(
             registrar.AccountName,
             registrar.ApiKey,
-            registrar.ApiUrl,
-            registrar.TestMode);
+            registrar.ApiUrl);
     }
 }

@@ -45,12 +45,18 @@ public static class NameAmSamples
     public static IReadOnlyDictionary<string, string> ExtendedAttributes { get; } =
         new Dictionary<string, string> { ["registrant-kind"] = "individual" };
 
-    /// <summary>Builds the account the stand-in accepts.</summary>
-    /// <param name="testMode">Whether the account asks for test mode.</param>
+    /// <summary>Builds the account the stand-in accepts: the e-mail and the password.</summary>
     /// <returns>The connection.</returns>
-    public static RegistrarConnection Connection(bool testMode = false)
+    public static RegistrarConnection Connection()
     {
-        return new RegistrarConnection(StubNameAmServer.Email, StubNameAmServer.Password, ApiUrl, null, testMode);
+        return new RegistrarConnection(StubNameAmServer.Email, StubNameAmServer.Password, ApiUrl, null, false);
+    }
+
+    /// <summary>Builds the account the stand-in accepts through an API key, with no e-mail.</summary>
+    /// <returns>The connection.</returns>
+    public static RegistrarConnection ApiKeyConnection()
+    {
+        return new RegistrarConnection(null, StubNameAmServer.ApiKey, ApiUrl, null, false);
     }
 
     /// <summary>Builds an account that is not saved, or only half saved.</summary>
@@ -65,20 +71,18 @@ public static class NameAmSamples
 
     /// <summary>Builds the connection and the domain in one context.</summary>
     /// <param name="name">The domain name.</param>
-    /// <param name="testMode">Whether the account asks for test mode.</param>
     /// <returns>The context.</returns>
-    public static RegistrarDomainContext DomainContext(string name = DomainName, bool testMode = false)
+    public static RegistrarDomainContext DomainContext(string name = DomainName)
     {
-        return new RegistrarDomainContext(Connection(testMode), new RegistrarDomain(name, name));
+        return new RegistrarDomainContext(Connection(), new RegistrarDomain(name, name));
     }
 
     /// <summary>Builds a registration of the sample domain for one year.</summary>
-    /// <param name="testMode">Whether the account asks for test mode.</param>
     /// <returns>The context.</returns>
-    public static RegistrarRegisterContext Register(bool testMode = false)
+    public static RegistrarRegisterContext Register()
     {
         IReadOnlyList<string> nameservers = ["ns1.example.test", "ns2.example.test"];
-        return new RegistrarRegisterContext(Connection(testMode), DomainName, 1, false, false, nameservers, Contact);
+        return new RegistrarRegisterContext(Connection(), DomainName, 1, false, false, nameservers, Contact);
     }
 
     /// <summary>Builds an incoming transfer of the sample domain.</summary>

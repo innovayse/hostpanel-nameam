@@ -157,6 +157,36 @@ public sealed class NameAmRegistrarContractTests
         domain.TransferLock.Should().BeFalse();
     }
 
+    /// <summary>Repeating the automatic renewal switch is a success every time and leaves it on.</summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task AutoRenew_IsIdempotent()
+    {
+        var harness = HarnessWithDomain();
+
+        await RegistrarContract.AssertSetAutoRenewIsIdempotentAsync(
+            harness.Plugin,
+            NameAmSamples.Flag(true),
+            Calls,
+            Ct);
+
+        harness.Server.Find(NameAmSamples.DomainName).Present().AutoRenew.Should().BeTrue();
+    }
+
+    /// <summary>Repeating a change of the DNSSEC records is a success every time.</summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task Dnssec_IsIdempotent()
+    {
+        var harness = HarnessWithDomain();
+        var record = new RegistrarDsRecord(12345, 13, 2, "49FD46E6C4B45C55D4AC69E9");
+        var context = new RegistrarDnssecContext(NameAmSamples.Connection(), NameAmSamples.Domain, [record]);
+
+        await RegistrarContract.AssertSetDnssecIsIdempotentAsync(harness.Plugin, context, Calls, Ct);
+
+        harness.Server.Find(NameAmSamples.DomainName).Present().DnsSec.Present().Should().ContainSingle();
+    }
+
     /// <summary>Repeating a change of the contact is a success every time.</summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]

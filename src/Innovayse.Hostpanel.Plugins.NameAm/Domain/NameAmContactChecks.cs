@@ -25,4 +25,17 @@ public static class NameAmContactChecks
             && !string.IsNullOrWhiteSpace(contact.PostalCode)
             && !string.IsNullOrWhiteSpace(contact.Country);
     }
+
+    /// <summary>
+    /// Tells whether every contact the host gave for a role other than the registrant is complete. A role the host gave
+    /// no contact for takes the registrant, which is checked on its own.
+    /// </summary>
+    /// <param name="roles">The contacts of the other roles.</param>
+    /// <returns><see langword="true"/> when each contact that is present can be sent in an order.</returns>
+    public static bool AreCompleteForPurchase(this RegistrarRoleContacts roles)
+    {
+        return (roles.Admin?.IsCompleteForPurchase() ?? true)
+            && (roles.Technical?.IsCompleteForPurchase() ?? true)
+            && (roles.Billing?.IsCompleteForPurchase() ?? true);
+    }
 }

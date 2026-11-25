@@ -29,7 +29,7 @@ public sealed partial class PluginManifestTests
     private static readonly string[] RequiredLocales = ["en", "ru", "hy"];
 
     /// <summary>The setting keys the host already stores for Name.am, which installed values keep.</summary>
-    private static readonly string[] StoredSettingKeys = ["email", "password", "api_url", "test_mode"];
+    private static readonly string[] StoredSettingKeys = ["email", "password", "api_url"];
 
     /// <summary>Matches a text key: dot separated words with no spaces, such as <c>setting.apiUrl</c>.</summary>
     /// <returns>The compiled pattern.</returns>
@@ -97,13 +97,16 @@ public sealed partial class PluginManifestTests
         capabilities.Should().BeEquivalentTo(
             PluginCapabilities.RegistrarOperations,
             PluginCapabilities.RegistrarWhois,
-            PluginCapabilities.RegistrarDomainList);
+            PluginCapabilities.RegistrarDomainList,
+            PluginCapabilities.RegistrarDnssec);
         typeof(IRegistrarOperationsPlugin).IsAssignableFrom(plugin).Should()
             .Be(capabilities.Contains(PluginCapabilities.RegistrarOperations));
         typeof(IRegistrarWhoisPlugin).IsAssignableFrom(plugin).Should()
             .Be(capabilities.Contains(PluginCapabilities.RegistrarWhois));
         typeof(IRegistrarDomainListPlugin).IsAssignableFrom(plugin).Should()
             .Be(capabilities.Contains(PluginCapabilities.RegistrarDomainList));
+        typeof(IRegistrarDnssecPlugin).IsAssignableFrom(plugin).Should()
+            .Be(capabilities.Contains(PluginCapabilities.RegistrarDnssec));
         typeof(IRegistrarEmailForwardingPlugin).IsAssignableFrom(plugin).Should()
             .Be(capabilities.Contains(PluginCapabilities.RegistrarEmailForwarding));
         typeof(IRegistrarDnsManagementPlugin).IsAssignableFrom(plugin).Should()
@@ -111,13 +114,27 @@ public sealed partial class PluginManifestTests
     }
 
     /// <summary>
-    /// The plugin reads members that SDK 3.11.0 added (the domain list and the extended attributes), so the manifest
-    /// asks for a host that provides them.
+    /// The plugin reads members that SDK 3.11.0 added (the domain list, the role contacts and the extended
+    /// attributes), so the manifest asks for a host that provides them. No member of a later SDK is used, so the minimum
+    /// is unchanged by the move to SDK 3.16.0.
     /// </summary>
     [Fact]
     public void Manifest_AsksForAHostThatProvidesTheSdk3_11Members()
     {
         ReadManifest().MinHostVersion.Should().Be("0.8.0");
+    }
+
+    /// <summary>
+    /// The manifest carries the version of the SDK package the plugin was built against, the one the build stamps, and
+    /// it is the version of the SDK assembly the plugin compiles against.
+    /// </summary>
+    [Fact]
+    public void Manifest_StampsTheSdkPackageVersionItIsBuiltAgainst()
+    {
+        var sdk = typeof(IRegistrarPlugin).Assembly.GetName().Version.Present();
+
+        ReadManifest().SdkPackageVersion.Should().Be($"{sdk.Major}.{sdk.Minor}.{sdk.Build}");
+        ReadManifest().SdkPackageVersion.Should().Be("3.16.0");
     }
 
     /// <summary>
@@ -133,14 +150,46 @@ public sealed partial class PluginManifestTests
         manifest.Settings.Select(setting => setting.Key).Should().Equal(StoredSettingKeys);
         manifest.Settings.Single(setting => setting.Key == "password").Type.Should().Be(PluginSettingType.Secret);
         manifest.Settings.Single(setting => setting.Key == "api_url").Type.Should().Be(PluginSettingType.Url);
-        manifest.Settings.Single(setting => setting.Key == "test_mode").Type.Should().Be(PluginSettingType.Boolean);
-        manifest.Settings.Where(setting => setting.Required).Select(setting => setting.Key).Should().Equal("email",
-            "password");
+        manifest.Settings.Single(setting => setting.Key == "email").Type.Should().Be(PluginSettingType.Text);
+    }
+
+    /// <summary>
+    /// Only the credential is required: an API key needs no e-mail, so the e-mail is checked by the plugin when the
+    /// credential is a password. There is no test mode setting, because the documentation of Name.am shows no mode in
+    /// which nothing is bought.
+    /// </summary>
+    [Fact]
+    public void Settings_RequireOnlyTheCredential_AndOfferNoTestMode()
+    {
+        var manifest = ReadManifest();
+
+        manifest.Settings.Where(setting => setting.Required).Select(setting => setting.Key).Should().Equal("password");
+        manifest.Settings.Select(setting => setting.Key).Should().NotContain("test_mode");
+        manifest.Settings.Select(setting => setting.ConnectionRole).Should().NotContain(RegistrarConnectionRole.TestMode);
+        PluginFiles.ReadManifestText().Should().NotContainEquivalentOf("testmode").And.NotContain("test mode");
+    }
+
+    /// <summary>
+    /// The credential setting is labelled as a key or a password in every language and says where a key comes from, so
+    /// the administrator is not led to believe it holds only a password.
+    /// </summary>
+    [Fact]
+    public void CredentialSetting_NamesTheKeyAndThePasswordInEveryLanguage()
+    {
+        var locales = ReadManifest().Locales;
+
+        foreach (var locale in RequiredLocales)
+        {
+            locales[locale]["setting.password.help"].Should().Contain("nk_live_");
+        }
+
+        locales["en"]["setting.password"].Should().Contain("API key").And.Contain("password");
     }
 
     /// <summary>
     /// The settings declare which member of the connection each one fills, so the host builds the connection from them
-    /// whatever they are called: the e-mail address is the account name and the password is the API key.
+    /// whatever they are called: the e-mail address is the account name and the secret, an API key or a password, is the
+    /// API key.
     /// </summary>
     [Fact]
     public void Settings_DeclareTheConnectionRoleOfEverySetting()
@@ -152,7 +201,6 @@ public sealed partial class PluginManifestTests
             ["email"] = RegistrarConnectionRole.AccountName,
             ["password"] = RegistrarConnectionRole.ApiKey,
             ["api_url"] = RegistrarConnectionRole.ApiUrl,
-            ["test_mode"] = RegistrarConnectionRole.TestMode,
         });
     }
 

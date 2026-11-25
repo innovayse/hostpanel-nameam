@@ -194,41 +194,33 @@ public sealed class NameAmOrderTests
         item.AsObject().ContainsKey("transferCode").Should().BeFalse();
     }
 
-    /// <summary>
-    /// A registration asks the host to poll, except in test mode where Name.am never activates the domain.
-    /// </summary>
-    /// <param name="testMode">Whether the account asks for test mode.</param>
-    /// <param name="polls">Whether the order asks the host to poll.</param>
+    /// <summary>A registration asks the host to poll, and states no expiry the purchase answer did not carry.</summary>
     /// <returns>A task that completes when the test has run.</returns>
-    [Theory]
-    [InlineData(false, true)]
-    [InlineData(true, false)]
-    public async Task Register_PollsExceptInTestMode(bool testMode, bool polls)
+    [Fact]
+    public async Task Register_AsksTheHostToPoll()
     {
         var harness = new NameAmHarness();
 
-        var result = await harness.Plugin.RegisterAsync(NameAmSamples.Register(testMode), CancellationToken.None);
+        var result = await harness.Plugin.RegisterAsync(NameAmSamples.Register(), CancellationToken.None);
 
-        result.Value.Present().RequiresPolling.Should().Be(polls);
+        result.Value.Present().RequiresPolling.Should().BeTrue();
         result.Value.Present().ExpiresAt.Should().BeNull("the purchase answer carries no expiry and none is invented");
     }
 
     /// <summary>
-    /// In test mode every request, the sign in included, carries the test parameter, and outside it none does.
+    /// No request carries a test parameter: the documentation of Name.am shows none, so the plugin never claims a mode
+    /// in which nothing is bought.
     /// </summary>
-    /// <param name="testMode">Whether the account asks for test mode.</param>
     /// <returns>A task that completes when the test has run.</returns>
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task Requests_CarryTheTestParameterOnlyInTestMode(bool testMode)
+    [Fact]
+    public async Task Requests_CarryNoTestParameter()
     {
         var harness = new NameAmHarness();
 
-        await harness.Plugin.RegisterAsync(NameAmSamples.Register(testMode), CancellationToken.None);
+        await harness.Plugin.RegisterAsync(NameAmSamples.Register(), CancellationToken.None);
 
         harness.Server.Requests.Should().NotBeEmpty();
-        harness.Server.Requests.Should().OnlyContain(request => request.Url.Contains("testmode=1") == testMode);
+        harness.Server.Requests.Should().OnlyContain(request => !request.Url.Contains("testmode"));
     }
 
     /// <summary>A refusal for insufficient balance is reported as such and the account is not read again.</summary>
@@ -465,12 +457,11 @@ public sealed class NameAmOrderTests
     /// <summary>A transfer sends the code and the one year transfer plan, and always asks the host to poll.</summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
-    public async Task Transfer_SendsTheCodeAndThePlan_AndPollsEvenInTestMode()
+    public async Task Transfer_SendsTheCodeAndThePlan_AndAsksTheHostToPoll()
     {
         var harness = new NameAmHarness();
-        var context = NameAmSamples.Transfer() with { Connection = NameAmSamples.Connection(true) };
 
-        var result = await harness.Plugin.TransferAsync(context, CancellationToken.None);
+        var result = await harness.Plugin.TransferAsync(NameAmSamples.Transfer(), CancellationToken.None);
 
         var item = harness.Server.Purchases.Should().ContainSingle().Which;
         ((string?)item["type"]).Should().Be("domain_transfer");
@@ -674,41 +665,105 @@ public sealed class NameAmOrderTests
     }
 
     /// <summary>
-    /// A registration that asks for WHOIS privacy is refused without a request, because Name.am takes no such choice
-    /// with an order and a silent drop would leave the registrant exposed.
+    /// A registration that asks for WHOIS privacy buys the domain and then turns the privacy on: the cart has no field
+    /// for it, so it is a change of the domain, sent after the purchase and carrying only that switch.
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
-    public async Task Register_WithWhoisPrivacy_IsRefusedAndSendsNothing()
+    public async Task Register_WithWhoisPrivacy_BuysThenTurnsThePrivacyOn()
     {
         var harness = new NameAmHarness();
         var context = NameAmSamples.Register() with { WhoisPrivacy = true };
 
         var result = await harness.Plugin.RegisterAsync(context, CancellationToken.None);
 
-        result.Outcome.Should().Be(PanelOperationOutcome.Refused);
-        result.Reason.Should().Be(RegistrarRefusalReason.Other);
-        harness.Server.Requests.Should().BeEmpty();
+        result.Outcome.Should().Be(PanelOperationOutcome.Succeeded);
+        var calls = harness.Server.Requests.Select(request => $"{request.Method} {request.Path}").ToList();
+        calls.Should().ContainInOrder($"POST {PurchasePath}", "PUT /client/domains/example.am");
+        var change = harness.Server.Requests.Single(request => request.Method == "PUT");
+        change.Body.Should().Be("""{"whoIsPrivacyStatus":true}""");
+        harness.Server.Find(NameAmSamples.DomainName).Present().WhoisPrivacy.Should().BeTrue();
     }
 
     /// <summary>
-    /// A registration that asks for automatic renewal is ordered like any other, because Name.am has no automatic
-    /// renewal and the host renews the domain by itself with its own renewals.
+    /// A registration that asks for automatic renewal buys the domain and then turns the renewal on, together with the
+    /// privacy when that is asked for too, in one change.
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
-    public async Task Register_WithAutoRenew_IsOrdered()
+    public async Task Register_WithAutoRenewAndPrivacy_TurnsBothOnInOneChange()
     {
         var harness = new NameAmHarness();
-        var context = NameAmSamples.Register() with { AutoRenew = true };
+        var context = NameAmSamples.Register() with { AutoRenew = true, WhoisPrivacy = true };
 
-        await harness.Plugin.RegisterAsync(context, CancellationToken.None);
+        var result = await harness.Plugin.RegisterAsync(context, CancellationToken.None);
 
-        var item = harness.Server.Purchases.Should().ContainSingle().Which;
-        ((string?)item["type"]).Should().Be("domain_registration");
+        result.Outcome.Should().Be(PanelOperationOutcome.Succeeded);
+        var change = harness.Server.Requests.Single(request => request.Method == "PUT");
+        change.Body.Should().Be("""{"whoIsPrivacyStatus":true,"autoRenew":true}""");
+        harness.Server.Find(NameAmSamples.DomainName).Present().AutoRenew.Should().BeTrue();
     }
 
-    /// <summary>A transfer that asks for WHOIS privacy is refused without a request, for the same reason.</summary>
+    /// <summary>A registration that asks for neither switch sends no change after the purchase.</summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task Register_WithoutSwitches_SendsNoChange()
+    {
+        var harness = new NameAmHarness();
+
+        var result = await harness.Plugin.RegisterAsync(NameAmSamples.Register(), CancellationToken.None);
+
+        result.Outcome.Should().Be(PanelOperationOutcome.Succeeded);
+        harness.Server.Requests.Should().NotContain(request => request.Method == "PUT");
+    }
+
+    /// <summary>
+    /// When Name.am does not take the switches that came with a purchase, the order is refused although the domain is
+    /// bought, so the privacy the customer paid for is never reported as on. The repeat of the order finds the domain,
+    /// buys nothing and sets the switches again.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task Register_WhenTheSwitchesAreNotTaken_IsRefused_AndTheRepeatBuysNothingAndSetsThem()
+    {
+        var harness = new NameAmHarness();
+        var context = NameAmSamples.Register() with { WhoisPrivacy = true };
+        const string path = "/client/domains/example.am";
+        harness.Server.Script(HttpMethod.Put, path, StubReply.Json(HttpStatusCode.UnprocessableEntity, "{}"));
+
+        var first = await harness.Plugin.RegisterAsync(context, CancellationToken.None);
+        harness.Server.Script(HttpMethod.Put, path, StubReply.Ok("{}"));
+        var repeat = await harness.Plugin.RegisterAsync(context, CancellationToken.None);
+
+        first.Outcome.Should().Be(PanelOperationOutcome.Refused);
+        first.Reason.Should().Be(RegistrarRefusalReason.Other);
+        repeat.Outcome.Should().Be(PanelOperationOutcome.AlreadyApplied);
+        harness.Server.Purchases.Should().ContainSingle("the repeat found the domain and bought nothing");
+        harness.Server.Requests.Count(request => request.Method == "PUT").Should().Be(2);
+    }
+
+    /// <summary>
+    /// A registration that asks for the switches while the account does not list the domain yet is refused, never
+    /// reported as done.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task Register_WhenTheDomainIsNotListedForTheSwitches_IsRefused()
+    {
+        var harness = new NameAmHarness();
+        var context = NameAmSamples.Register() with { WhoisPrivacy = true };
+        harness.Server.Script(HttpMethod.Put, "/client/domains/example.am", StubReply.Json(HttpStatusCode.NotFound, "{}"));
+
+        var result = await harness.Plugin.RegisterAsync(context, CancellationToken.None);
+
+        result.Outcome.Should().Be(PanelOperationOutcome.Refused);
+        harness.Server.Purchases.Should().ContainSingle();
+    }
+
+    /// <summary>
+    /// A transfer that asks for WHOIS privacy is refused without a request: a transfer takes days and the domain is not
+    /// in the account to change until it ends, so the privacy cannot be set and must not be dropped.
+    /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
     public async Task Transfer_WithWhoisPrivacy_IsRefusedAndSendsNothing()
@@ -742,36 +797,65 @@ public sealed class NameAmOrderTests
     }
 
     /// <summary>
-    /// A registration whose other roles have a contact that differs from the registrant is refused without a request:
-    /// the roles Name.am supports are unverified, so only the registrant would be sent.
+    /// A registration sends the contact the host gives for the administrative role, and the registrant for the roles
+    /// it gives none for.
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
-    public async Task Register_WithRoleContactsThatDiffer_IsRefusedAndSendsNothing()
+    public async Task Register_SendsTheRoleContactsTheHostGives_AndTheRegistrantForTheRest()
     {
         var harness = new NameAmHarness();
         var context = NameAmSamples.Register() with { RoleContacts = NameAmSamples.RoleContacts };
 
-        var result = await harness.Plugin.RegisterAsync(context, CancellationToken.None);
+        await harness.Plugin.RegisterAsync(context, CancellationToken.None);
 
-        result.Outcome.Should().Be(PanelOperationOutcome.Refused);
-        result.Reason.Should().Be(RegistrarRefusalReason.Other);
-        harness.Server.Requests.Should().BeEmpty();
+        var item = harness.Server.Purchases.Should().ContainSingle().Which;
+        ((string?)item["registrantContacts"].Present()["firstName"]).Should().Be("Ani");
+        ((string?)item["administrativeContacts"].Present()["firstName"]).Should().Be("Other");
+        ((string?)item["technicalContacts"].Present()["firstName"]).Should().Be("Ani");
+        ((string?)item["billingContacts"].Present()["firstName"]).Should().Be("Ani");
     }
 
-    /// <summary>A transfer whose other roles differ from the registrant is refused without a request.</summary>
+    /// <summary>A transfer sends the role contacts the host gives, like a registration.</summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
-    public async Task Transfer_WithRoleContactsThatDiffer_IsRefusedAndSendsNothing()
+    public async Task Transfer_SendsTheRoleContactsTheHostGives()
     {
         var harness = new NameAmHarness();
-        var context = NameAmSamples.Transfer() with { RoleContacts = NameAmSamples.RoleContacts };
+        var other = NameAmSamples.Contact with { FirstName = "Tech" };
+        var context = NameAmSamples.Transfer() with { RoleContacts = new RegistrarRoleContacts(null, other, null) };
 
-        var result = await harness.Plugin.TransferAsync(context, CancellationToken.None);
+        await harness.Plugin.TransferAsync(context, CancellationToken.None);
 
-        result.Outcome.Should().Be(PanelOperationOutcome.Refused);
-        result.Reason.Should().Be(RegistrarRefusalReason.Other);
-        harness.Server.Requests.Should().BeEmpty();
+        var item = harness.Server.Purchases.Should().ContainSingle().Which;
+        ((string?)item["administrativeContacts"].Present()["firstName"]).Should().Be("Ani");
+        ((string?)item["technicalContacts"].Present()["firstName"]).Should().Be("Tech");
+    }
+
+    /// <summary>
+    /// A role contact that is not complete is refused as an invalid contact without a request, for a registration and
+    /// a transfer alike.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task Order_WithAnIncompleteRoleContact_IsRefusedAndSendsNothing()
+    {
+        var broken = NameAmSamples.Contact with { Email = string.Empty };
+        var roles = new RegistrarRoleContacts(null, null, broken);
+        var registration = new NameAmHarness();
+        var transfer = new NameAmHarness();
+
+        var registered = await registration.Plugin.RegisterAsync(
+            NameAmSamples.Register() with { RoleContacts = roles },
+            CancellationToken.None);
+        var transferred = await transfer.Plugin.TransferAsync(
+            NameAmSamples.Transfer() with { RoleContacts = roles },
+            CancellationToken.None);
+
+        registered.Reason.Should().Be(RegistrarRefusalReason.ContactInvalid);
+        transferred.Reason.Should().Be(RegistrarRefusalReason.ContactInvalid);
+        registration.Server.Requests.Should().BeEmpty();
+        transfer.Server.Requests.Should().BeEmpty();
     }
 
     /// <summary>A transfer that carries extended attributes is refused without a request, for the same reason.</summary>
@@ -957,13 +1041,59 @@ public sealed class NameAmOrderTests
         ((string?)check[0].Present()["tld"]).Should().Be("am");
     }
 
-    /// <summary>An availability answer that is not a list throws instead of reporting the name taken.</summary>
+    /// <summary>
+    /// The availability check reads the map keyed by the name that the documentation of Name.am shows, as well as a
+    /// list.
+    /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
-    public async Task CheckAvailability_WhenTheAnswerIsNotAList_Throws()
+    public async Task CheckAvailability_ReadsAMapKeyedByTheName()
     {
         var harness = new NameAmHarness();
-        harness.Server.Script(HttpMethod.Post, "/client/domains/check", StubReply.Ok("{}"));
+        harness.Server.CheckAnswersAMap = true;
+        harness.Server.AddDomain("taken.am");
+
+        var free = await harness.Plugin.CheckAvailabilityAsync(Availability("free.am"), CancellationToken.None);
+        var taken = await harness.Plugin.CheckAvailabilityAsync(Availability("taken.am"), CancellationToken.None);
+
+        free.Value.Present().IsAvailable.Should().BeTrue();
+        taken.Value.Present().IsAvailable.Should().BeFalse();
+    }
+
+    /// <summary>
+    /// An available premium name is reported as not available with the reason premium and no price, because the check
+    /// answer states no currency for its price; a name that is not valid carries the reason invalid; a plain taken name
+    /// states no reason, because Name.am states none.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task CheckAvailability_StatesTheReasonOnlyWhenNameAmStatesIt()
+    {
+        var harness = new NameAmHarness();
+        harness.Server.PremiumNames.Add("gold.am");
+        harness.Server.InvalidNames.Add("bad.am");
+        harness.Server.AddDomain("taken.am");
+
+        var premium = await harness.Plugin.CheckAvailabilityAsync(Availability("gold.am"), CancellationToken.None);
+        var invalid = await harness.Plugin.CheckAvailabilityAsync(Availability("bad.am"), CancellationToken.None);
+        var taken = await harness.Plugin.CheckAvailabilityAsync(Availability("taken.am"), CancellationToken.None);
+
+        premium.Value.Present().IsAvailable.Should().BeFalse();
+        premium.Value.Present().Reason.Should().Be(RegistrarAvailabilityReason.Premium);
+        premium.Value.Present().PremiumPrice.Should().BeNull();
+        invalid.Value.Present().IsAvailable.Should().BeFalse();
+        invalid.Value.Present().Reason.Should().Be(RegistrarAvailabilityReason.InvalidName);
+        taken.Value.Present().IsAvailable.Should().BeFalse();
+        taken.Value.Present().Reason.Should().BeNull();
+    }
+
+    /// <summary>An availability answer that is neither a list nor a map throws instead of reporting the name taken.</summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task CheckAvailability_WhenTheAnswerIsNeitherAListNorAMap_Throws()
+    {
+        var harness = new NameAmHarness();
+        harness.Server.Script(HttpMethod.Post, "/client/domains/check", StubReply.Ok("\"none\""));
 
         var act = () => harness.Plugin.CheckAvailabilityAsync(Availability("free.am"), CancellationToken.None);
 

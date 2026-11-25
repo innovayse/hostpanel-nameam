@@ -31,6 +31,21 @@ public sealed class StubDomain
     /// </summary>
     public JsonObject? Contact { get; set; }
 
+    /// <summary>Gets or sets the administrative contact last written, or <see langword="null"/> when none was.</summary>
+    public JsonObject? AdministrativeContact { get; set; }
+
+    /// <summary>Gets or sets the technical contact last written, or <see langword="null"/> when none was.</summary>
+    public JsonObject? TechnicalContact { get; set; }
+
+    /// <summary>Gets or sets the billing contact last written, or <see langword="null"/> when none was.</summary>
+    public JsonObject? BillingContact { get; set; }
+
+    /// <summary>
+    /// Gets or sets the DNSSEC records exactly as the list shows them; <see langword="null"/> leaves the member out of
+    /// the list.
+    /// </summary>
+    public JsonArray? DnsSec { get; set; }
+
     /// <summary>
     /// Gets or sets the records of the zone, exactly as the list shows them; <see langword="null"/> leaves the member
     /// out of the list.
@@ -45,6 +60,9 @@ public sealed class StubDomain
 
     /// <summary>Gets or sets a value indicating whether WHOIS privacy is on.</summary>
     public bool WhoisPrivacy { get; set; }
+
+    /// <summary>Gets or sets a value indicating whether the automatic renewal is on.</summary>
+    public bool AutoRenew { get; set; }
 
     /// <summary>Gets or sets the authorization code the stand-in gives for the domain.</summary>
     public string? TransferCode { get; set; }
@@ -70,6 +88,11 @@ public sealed class StubDomain
         if (Contact is not null)
         {
             entry["registrantContacts"] = Contact.DeepClone();
+        }
+
+        if (DnsSec is not null)
+        {
+            entry["dnsSec"] = DnsSec.DeepClone();
         }
 
         if (Records is not null)
