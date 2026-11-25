@@ -4,6 +4,12 @@ All notable changes to this plugin are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the plugin follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.2]
+
+### Fixed
+
+- `minHostVersion` is now 0.10.0, the first Hostpanel that ships SDK 3.16.0, which the plugin is built on. An older host cannot load the package, and the marketplace refused 1.4.1 for asking for less.
+
 ## [1.4.1]
 
 ### Fixed
