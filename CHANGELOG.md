@@ -4,6 +4,12 @@ All notable changes to this plugin are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the plugin follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.3]
+
+### Fixed
+
+- The domain list no longer gives a name its suffix twice. Name.am sends the full name in `domain` and repeats the suffix in `tld`, so `artstone.am` was listed as `artstone.am.am`, the host could not match it to its own domain and an import would have stored the wrong name. The suffix is joined on only when `domain` carries a single label.
+
 ## [1.4.2]
 
 ### Fixed

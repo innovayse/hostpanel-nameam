@@ -206,6 +206,22 @@ public sealed class NameAmDomainReaderTests
         page.HasNext.Should().BeFalse();
     }
 
+    /// <summary>
+    /// Name.am sends the full name in "domain" and repeats the suffix in "tld"; the name is read once, never with the
+    /// suffix twice, both in the list and when a domain is looked up.
+    /// </summary>
+    [Fact]
+    public void ReadPage_AndFind_ReadAFullNameWithItsSuffixRepeatedOnce()
+    {
+        const string json = """{"docs":[{"domain":"artstone.am","tld":"am","status":"active","expiration":"2027-03-05T00:00:00"}]}""";
+        using var document = JsonDocument.Parse(json);
+
+        var page = NameAmDomainReader.ReadPage(document.RootElement, 1);
+
+        page.Domains.Should().Equal(new NameAmListedDomain("artstone.am", new DateTimeOffset(2027, 3, 5, 0, 0, 0, TimeSpan.Zero)));
+        Find(json, "artstone.am").Should().NotBeNull();
+    }
+
     /// <summary>An entry without a name or with an invalid one is not dropped: the page is not the API.</summary>
     /// <param name="entry">The entry.</param>
     [Theory]

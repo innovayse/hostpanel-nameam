@@ -164,7 +164,8 @@ internal static class NameAmDomainReader
     }
 
     /// <summary>
-    /// Reads the name of an entry. The list may name just the first label in "domain" and the suffix in "tld".
+    /// Reads the name of an entry. Name.am sends the full name in "domain" and repeats the suffix in "tld"; the suffix
+    /// is joined on only when "domain" carries a single label, so a full name is never given its suffix twice.
     /// </summary>
     /// <param name="item">The entry.</param>
     /// <returns>The name as Name.am gave it, or <see langword="null"/> when the entry names none.</returns>
@@ -177,7 +178,12 @@ internal static class NameAmDomainReader
         }
 
         var suffix = NameAmJson.ReadString(item, NameAmMembers.Tld);
-        return suffix is null ? label : $"{label}.{suffix}";
+        if (suffix is null || label.Contains('.', StringComparison.Ordinal))
+        {
+            return label;
+        }
+
+        return $"{label}.{suffix}";
     }
 
     /// <summary>Reads one entry of the domain list.</summary>
