@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Innovayse.Hostpanel.Plugins.NameAm.Infrastructure.Json;
+using Innovayse.Hostpanel.Plugins.NameAm.Tests.Fixtures;
 
 namespace Innovayse.Hostpanel.Plugins.NameAm.Tests.Infrastructure;
 
