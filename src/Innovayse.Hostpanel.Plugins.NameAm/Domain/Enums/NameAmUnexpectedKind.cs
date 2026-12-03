@@ -47,4 +47,7 @@ public enum NameAmUnexpectedKind
     /// known to be complete and the host repeats it.
     /// </summary>
     SettingsNotApplied = 12,
+
+    /// <summary>The profile of the account states no balance or no currency the plugin can read, so none is reported.</summary>
+    UnreadableBalance = 13,
 }

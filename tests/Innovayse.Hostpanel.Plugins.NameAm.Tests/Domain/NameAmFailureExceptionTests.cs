@@ -42,6 +42,7 @@ public sealed class NameAmFailureExceptionTests
     [InlineData(NameAmUnexpectedKind.UnreadableDnssec)]
     [InlineData(NameAmUnexpectedKind.AccessRefused)]
     [InlineData(NameAmUnexpectedKind.SettingsNotApplied)]
+    [InlineData(NameAmUnexpectedKind.UnreadableBalance)]
     public void Unexpected_HasAFixedPhrasePerKind(NameAmUnexpectedKind kind)
     {
         var plain = new NameAmUnexpectedReplyException(kind);

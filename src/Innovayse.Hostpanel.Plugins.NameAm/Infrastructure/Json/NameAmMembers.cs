@@ -126,6 +126,12 @@ internal static class NameAmMembers
     /// <summary>Whether Name.am accepts a name as a domain name of its suffix.</summary>
     public const string Valid = "valid";
 
+    /// <summary>The balance of the account, in the currency of the account.</summary>
+    public const string Balance = "balance";
+
+    /// <summary>The currency of the account.</summary>
+    public const string Currency = "currency";
+
     /// <summary>The text of an error object.</summary>
     public const string Message = "message";
 

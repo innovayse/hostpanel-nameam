@@ -62,6 +62,12 @@ public sealed class StubNameAmServer : HttpMessageHandler
     /// </summary>
     public bool PendingDomainsRefuseChanges { get; set; }
 
+    /// <summary>Gets or sets the balance the profile of the account states, or <see langword="null"/> for none.</summary>
+    public decimal? Balance { get; set; } = 125000m;
+
+    /// <summary>Gets or sets the currency the profile of the account states, or <see langword="null"/> for none.</summary>
+    public string? Currency { get; set; } = "AMD";
+
     /// <summary>Gets or sets the body of the product list.</summary>
     public string ProductsJson { get; set; } = "[]";
 
@@ -179,7 +185,18 @@ public sealed class StubNameAmServer : HttpMessageHandler
 
         if (method == "GET" && path == "/client/user")
         {
-            return Json(HttpStatusCode.OK, new JsonObject { ["email"] = Email });
+            var profile = new JsonObject { ["email"] = Email };
+            if (Balance is { } balance)
+            {
+                profile["balance"] = balance;
+            }
+
+            if (Currency is not null)
+            {
+                profile["currency"] = Currency;
+            }
+
+            return Json(HttpStatusCode.OK, profile);
         }
 
         if (method == "GET" && path == "/client/domains")

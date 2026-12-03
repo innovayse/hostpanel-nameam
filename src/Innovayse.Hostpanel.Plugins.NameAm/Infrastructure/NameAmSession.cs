@@ -161,6 +161,17 @@ internal sealed class NameAmSession : INameAmSession
         return NameAmProductReader.Read(document.RootElement);
     }
 
+    /// <inheritdoc/>
+    public async Task<NameAmBalance> GetBalanceAsync(CancellationToken ct)
+    {
+        var reply = await SendAsync(HttpMethod.Get, NameAmEndpoints.User, null, NameAmOperation.ReadBalance, ct);
+        reply.RequireSuccess();
+
+        using var document = NameAmJson.Parse(reply.Body);
+        return NameAmAccountReader.ReadBalance(document.RootElement)
+            ?? throw new NameAmUnexpectedReplyException(NameAmUnexpectedKind.UnreadableBalance);
+    }
+
     /// <summary>Reads one page of the domain list of the account; the one path to the list.</summary>
     /// <param name="page">The number of the page, starting at 1.</param>
     /// <param name="ct">Cancellation token.</param>

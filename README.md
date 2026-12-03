@@ -5,11 +5,11 @@
 [Name.am on the plugin marketplace](https://plugins-hostpanel.innovayse.com/plugins/nameam) |
 [Discord](https://discord.gg/NfqTkyTgD)
 
-Owned and published by Innovayse. The domain registrar [Name.am](https://name.am), the reseller of Armenian domains, for [Hostpanel](https://github.com/innovayse/hostpanel), as an installable registrar plugin. It is built only against the published [`Hostpanel.Sdk`](https://www.nuget.org/packages/Hostpanel.Sdk) package (pinned to 3.16.0) and does not reference the host. The code was moved out of the Hostpanel host, which is why it keeps the licence of the host (`AGPL-3.0-or-later`) and the notice of its contributors.
+Owned and published by Innovayse. The domain registrar [Name.am](https://name.am), the reseller of Armenian domains, for [Hostpanel](https://github.com/innovayse/hostpanel), as an installable registrar plugin. It is built only against the published [`Hostpanel.Sdk`](https://www.nuget.org/packages/Hostpanel.Sdk) package (pinned to 3.19.0, which needs Hostpanel 0.12.0) and does not reference the host. The code was moved out of the Hostpanel host, which is why it keeps the licence of the host (`AGPL-3.0-or-later`) and the notice of its contributors.
 
 ## What it does
 
-The plugin implements `IRegistrarOperationsPlugin`, `IRegistrarWhoisPlugin`, `IRegistrarDomainListPlugin` and `IRegistrarDnssecPlugin` of the SDK and lists the capabilities `registrarOperations`, `registrarWhois`, `registrarDomainList` and `registrarDnssec`. It also implements `IPluginStatus`, so the Integrations page shows whether Name.am accepts the saved settings.
+The plugin implements `IRegistrarOperationsPlugin`, `IRegistrarWhoisPlugin`, `IRegistrarDomainListPlugin`, `IRegistrarDnssecPlugin` and `IRegistrarBalancePlugin` of the SDK and lists the capabilities `registrarOperations`, `registrarWhois`, `registrarDomainList`, `registrarDnssec` and `registrarBalance`. It also implements `IPluginStatus`, so the Integrations page shows whether Name.am accepts the saved settings.
 
 | Operation | How |
 |---|---|
@@ -21,6 +21,7 @@ The plugin implements `IRegistrarOperationsPlugin`, `IRegistrarWhoisPlugin`, `IR
 | `GetEppCodeAsync` | `GET /client/domains/{name}/transfer`. |
 | `InitiateOutgoingTransferAsync`, `SetRegistrarLockAsync`, `SetWhoisPrivacyAsync`, `SetAutoRenewAsync`, `SetNameserversAsync`, `SetContactAsync` | One `PUT /client/domains/{name}` that sets the wanted state, so a repeat ends in the same state. `SetContactAsync` sends the registrant, administrative, technical and billing contacts. |
 | `GetDnssecAsync`, `SetDnssecAsync` | The `dnsSec` records of the domain list, and `PUT /client/domains/{name}` with the complete set (an empty set turns DNSSEC off). A record that cannot be read throws, because a record left out would read as DNSSEC being off. |
+| `GetBalanceAsync` | The `balance` and `currency` of `GET /client/user`, the profile of the account, which the documentation of Name.am says carries the balance. A profile without a number of zero or more, or without a three letter currency, throws (`UnreadableBalance`) instead of reporting a guess. Name.am answers a purchase with too little balance as a transaction with the status `failed`, which the plugin already reads as `InsufficientFunds`; no balance is read before a purchase, because the price in the check answer states no currency and a pre-check could refuse an order Name.am would take. |
 | `GetContactAsync` | The registrant block of the domain list. |
 | `GetDnsRecordsAsync`, `AddDnsRecordAsync`, `UpdateDnsRecordAsync`, `DeleteDnsRecordAsync` | Name.am has no call for one record, so a change reads the whole zone, edits it and writes it back. See DNS below. |
 | `GetTldPricingAsync` | `GET /client/products`, in AMD, exactly as stated. |
@@ -29,7 +30,7 @@ The plugin implements `IRegistrarOperationsPlugin`, `IRegistrarWhoisPlugin`, `IR
 | `TestConnectionAsync`, `GetStatusAsync` | Signs in with a password, or reads `GET /client/user` with an API key. Not configured, authentication failed and unreachable are answers, not exceptions. The status says whether a key or a password was accepted, and never carries either. |
 | `CancelTransferAsync` | Not supported: Name.am has no call for it. Nothing is sent. |
 
-Name.am has no e-mail forwarding and no DNS management switch, so the plugin implements neither `IRegistrarEmailForwardingPlugin` nor `IRegistrarDnsManagementPlugin`; the host treats both as not supported. Name.am has no call that suggests names (its marketplace lists domains for sale, which is not that), so `IRegistrarSuggestionsPlugin` is not implemented either.
+Name.am has no e-mail forwarding, no DNS management switch and no call for child nameservers (glue records), so the plugin implements none of `IRegistrarEmailForwardingPlugin`, `IRegistrarDnsManagementPlugin` and `IRegistrarChildNameserversPlugin` of the SDK, and the host treats them as not supported. Hosting and SSL products of the cart are a different plugin type and are not sold by this registrar plugin. Whether `.am` needs registry attributes is still an open question for Name.am (see below, verify against the vendor docs). The name the module `NameAm` of older domain and TLD rows is matched to the plugin id `nameam` by the host without regard to letter case, and a test pins that the id stays `nameam`. Also, the plugin implements neither `IRegistrarEmailForwardingPlugin` nor `IRegistrarDnsManagementPlugin`; the host treats both as not supported. Name.am has no call that suggests names (its marketplace lists domains for sale, which is not that), so `IRegistrarSuggestionsPlugin` is not implemented either.
 
 ## Install
 
@@ -106,8 +107,7 @@ These are the behaviour changes of the move. The same list is in `CHANGELOG.md`.
 
 ## Removing the built in provider from the host
 
-The host drops its own Name.am provider in a separate change in the Hostpanel repository. What that change deletes
-and edits is listed in [docs/host-removal.md](docs/host-removal.md).
+The host has dropped its own Name.am provider: its code, settings, admin pages and tests are gone, and a TLD or domain names its registrar by plugin id, matched without regard to letter case, so rows written for the module `NameAm` keep working. [docs/host-removal.md](docs/host-removal.md) records what was removed.
 
 ## Brand assets
 

@@ -315,6 +315,27 @@ internal sealed class NameAmDomainOperations
             ct);
     }
 
+    /// <summary>Reads the balance of the account from its profile.</summary>
+    /// <param name="context">The account.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The balance and its currency, or a refusal when the account is not accepted.</returns>
+    /// <exception cref="NameAmUnexpectedReplyException">The profile states no balance the plugin can read.</exception>
+    public async Task<ValueResult<RegistrarBalance, RegistrarRefusalReason>> GetBalanceAsync(
+        RegistrarBalanceContext context,
+        CancellationToken ct)
+    {
+        return await _runner.RunAsync(
+            context.Connection,
+            async session =>
+            {
+                var balance = await session.GetBalanceAsync(ct);
+                return ValueResult<RegistrarBalance, RegistrarRefusalReason>.Done(
+                    new RegistrarBalance(balance.Currency, balance.Amount));
+            },
+            ValueResult<RegistrarBalance, RegistrarRefusalReason>.Refused,
+            ct);
+    }
+
     /// <summary>Sends one change of a domain.</summary>
     /// <param name="connection">The account.</param>
     /// <param name="domainName">The domain name as the host stores it.</param>

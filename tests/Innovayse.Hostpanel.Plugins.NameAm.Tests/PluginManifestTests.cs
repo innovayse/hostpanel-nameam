@@ -109,7 +109,8 @@ public sealed partial class PluginManifestTests
             PluginCapabilities.RegistrarOperations,
             PluginCapabilities.RegistrarWhois,
             PluginCapabilities.RegistrarDomainList,
-            PluginCapabilities.RegistrarDnssec);
+            PluginCapabilities.RegistrarDnssec,
+            PluginCapabilities.RegistrarBalance);
         typeof(IRegistrarOperationsPlugin).IsAssignableFrom(plugin).Should()
             .Be(capabilities.Contains(PluginCapabilities.RegistrarOperations));
         typeof(IRegistrarWhoisPlugin).IsAssignableFrom(plugin).Should()
@@ -118,6 +119,8 @@ public sealed partial class PluginManifestTests
             .Be(capabilities.Contains(PluginCapabilities.RegistrarDomainList));
         typeof(IRegistrarDnssecPlugin).IsAssignableFrom(plugin).Should()
             .Be(capabilities.Contains(PluginCapabilities.RegistrarDnssec));
+        typeof(IRegistrarBalancePlugin).IsAssignableFrom(plugin).Should()
+            .Be(capabilities.Contains(PluginCapabilities.RegistrarBalance));
         typeof(IRegistrarEmailForwardingPlugin).IsAssignableFrom(plugin).Should()
             .Be(capabilities.Contains(PluginCapabilities.RegistrarEmailForwarding));
         typeof(IRegistrarDnsManagementPlugin).IsAssignableFrom(plugin).Should()
@@ -125,13 +128,13 @@ public sealed partial class PluginManifestTests
     }
 
     /// <summary>
-    /// The plugin is built on SDK 3.16.0, which Hostpanel first ships in 0.10.0, so the manifest asks for that host:
+    /// The plugin is built on SDK 3.19.0, which Hostpanel first ships in 0.12.0, so the manifest asks for that host:
     /// an older one cannot load the package, and the marketplace refuses a minimum below the host that ships the SDK.
     /// </summary>
     [Fact]
     public void Manifest_AsksForTheFirstHostThatShipsItsSdk()
     {
-        ReadManifest().MinHostVersion.Should().Be("0.10.0");
+        ReadManifest().MinHostVersion.Should().Be("0.12.0");
     }
 
     /// <summary>

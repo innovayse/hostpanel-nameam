@@ -17,7 +17,7 @@ namespace Innovayse.Hostpanel.Plugins.NameAm.Application;
 /// The Name.am domain registrar plugin: the entry point named in <c>plugin.json</c>. It implements the domain
 /// operations of <see cref="IRegistrarOperationsPlugin"/>, the WHOIS lookup of <see cref="IRegistrarWhoisPlugin"/>, the
 /// domain list of <see cref="IRegistrarDomainListPlugin"/> and the DNSSEC records of
-/// <see cref="IRegistrarDnssecPlugin"/>, and reports its connection state through <see cref="IPluginStatus"/>. It is
+/// <see cref="IRegistrarDnssecPlugin"/> and the account balance of <see cref="IRegistrarBalancePlugin"/>, and reports its connection state through <see cref="IPluginStatus"/>. It is
 /// the one place that composes the Infrastructure client, since the host builds the plugin from its configuration and
 /// its transport.
 /// </summary>
@@ -36,6 +36,7 @@ public sealed class NameAmRegistrarPlugin : RegistrarProviderBase,
     IRegistrarWhoisPlugin,
     IRegistrarDomainListPlugin,
     IRegistrarDnssecPlugin,
+    IRegistrarBalancePlugin,
     IPluginStatus
 {
     /// <summary>The plugin id as declared in plugin.json.</summary>
@@ -251,6 +252,14 @@ public sealed class NameAmRegistrarPlugin : RegistrarProviderBase,
         CancellationToken ct)
     {
         return _domains.ListDomainsAsync(context, ct);
+    }
+
+    /// <inheritdoc/>
+    public Task<ValueResult<RegistrarBalance, RegistrarRefusalReason>> GetBalanceAsync(
+        RegistrarBalanceContext context,
+        CancellationToken ct)
+    {
+        return _domains.GetBalanceAsync(context, ct);
     }
 
     /// <inheritdoc/>
