@@ -65,6 +65,13 @@ public interface INameAmSession
     /// <exception cref="NameAmUnexpectedReplyException">The answer is not the API or proves nothing.</exception>
     Task<NameAmTransferCode> GetTransferCodeAsync(NameAmDomainName domain, CancellationToken ct);
 
+    /// <summary>Reads the balance of the account from its profile. Read only.</summary>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The balance and its currency.</returns>
+    /// <exception cref="NameAmUnavailableException">Name.am gave no answer the plugin can use.</exception>
+    /// <exception cref="NameAmUnexpectedReplyException">The answer is not the API, or states no balance the plugin can read.</exception>
+    Task<NameAmBalance> GetBalanceAsync(CancellationToken ct);
+
     /// <summary>Reads the product list with the prices of every top level domain. Read only.</summary>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The products Name.am names.</returns>

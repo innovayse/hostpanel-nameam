@@ -47,6 +47,8 @@ public sealed class NameAmUnexpectedReplyException : Exception
                 "The domain lists a DNSSEC record that could not be read, so the set is not complete.",
             NameAmUnexpectedKind.AccessRefused => "Name.am refused the credential of the account for this call.",
             NameAmUnexpectedKind.SettingsNotApplied => "Name.am did not take the switches that came with the order.",
+            NameAmUnexpectedKind.UnreadableBalance =>
+                "The profile of the account states no balance the plugin can read.",
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "The kind is not known."),
         };
 

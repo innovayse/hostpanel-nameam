@@ -4,6 +4,21 @@ All notable changes to this plugin are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the plugin follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.5.0]
+
+### Added
+
+- The plugin implements `IRegistrarBalancePlugin` and lists the capability `registrarBalance`. `GetBalanceAsync` reads `balance` and `currency` from `GET /client/user`, the profile of the account. A profile without a balance of zero or more, or without a three letter currency, throws a `NameAmUnexpectedReplyException` of the new kind `UnreadableBalance` and reports nothing, so a guess is never read by the host as money to spend. A rejected credential is answered as access denied.
+
+### Changed
+
+- Built on `Hostpanel.Sdk` 3.19.0, pinned as `[3.19.0]`, and `plugin.json` carries `sdkPackageVersion` 3.19.0. `minHostVersion` is now 0.12.0, the first Hostpanel that ships that SDK.
+- `docs/host-removal.md` and the README now say that the host has removed its built in Name.am provider, and that a stored module `NameAm` is matched to the plugin id `nameam` without regard to letter case.
+
+### Decided
+
+- Child nameservers, e-mail forwarding and a DNS management switch are not implemented: the public documentation of Name.am has no call for them. Hosting and SSL cart items are a different plugin type and stay out of this registrar plugin. A balance is not read before a purchase, because the price of the check answer states no currency; a purchase with too little balance is already answered as `InsufficientFunds`.
+
 ## [1.4.3]
 
 ### Fixed

@@ -29,4 +29,7 @@ internal enum NameAmOperation
 
     /// <summary>The read of the profile of the account, which proves that a credential is accepted.</summary>
     ReadAccount = 8,
+
+    /// <summary>The read of the balance of the account, from its profile.</summary>
+    ReadBalance = 9,
 }
