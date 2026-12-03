@@ -118,6 +118,6 @@ public sealed class NameAmBalanceTests
 
         var act = () => harness.Plugin.GetBalanceAsync(Read(), Ct);
 
-        await act.Should().ThrowAsync<NameAmUnexpectedReplyException>();
+        await act.Should().ThrowAsync<NameAmUnavailableException>();
     }
 }
