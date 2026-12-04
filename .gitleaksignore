@@ -1,0 +1,5 @@
+# gitleaks false positives, reviewed: test fixtures with synthetic or documented sample values, PEM marker strings, format samples and character alphabets. No live credential.
+04fbe6e939a08aa133221211b95275a389419e91:tests/Innovayse.Hostpanel.Plugins.NameAm.Tests/Application/NameAmApiKeyTests.cs:generic-api-key:208
+04fbe6e939a08aa133221211b95275a389419e91:tests/Innovayse.Hostpanel.Plugins.NameAm.Tests/Fixtures/StubNameAmServer.cs:generic-api-key:27
+6e207e46ece7503918b645d556b5daf1be0f753b:tests/Innovayse.Hostpanel.Plugins.NameAm.Tests/Application/NameAmApiKeyTests.cs:generic-api-key:208
+6e207e46ece7503918b645d556b5daf1be0f753b:tests/Innovayse.Hostpanel.Plugins.NameAm.Tests/Fixtures/StubNameAmServer.cs:generic-api-key:27
